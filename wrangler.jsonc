@@ -1,0 +1,59 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kicad-3d-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "observability": { "enabled": true },
+
+  // The SPA (built by Vite from ./web) and the STEP files (./public/models,
+  // hard-linked into the build output by vite/link-public.ts) are static assets.
+  // `directory` is deliberately absent: the Cloudflare Vite plugin points it at
+  // the client build output. Only the dynamic routes below invoke the Worker;
+  // every other request is served straight from the asset store, which keeps the
+  // daily Worker request quota free for search and MCP calls.
+  "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/mcp"]
+  },
+
+  // One Durable Object per MCP session. Only SQLite-backed classes exist on the
+  // Workers Free plan, hence new_sqlite_classes (a KV-backed class cannot be created there).
+  "durable_objects": { "bindings": [{ "name": "MCP_SESSIONS", "class_name": "McpSession" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["McpSession"] }],
+
+  // Per-IP rate limiting. period must be 10 or 60 seconds. Counters are kept
+  // per Cloudflare location and are eventually consistent: this is an abuse
+  // brake, not an exact quota. namespace_id values only need to be unique in your account.
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "41001", "simple": { "limit": 60, "period": 60 } },
+    { "name": "INIT_LIMITER", "namespace_id": "41002", "simple": { "limit": 10, "period": 60 } }
+  ],
+
+  // Keep-alive: a Qdrant Cloud free cluster is suspended after a period of
+  // inactivity, so we touch it every three days (see docs/operations.md).
+  "triggers": { "crons": ["17 4 */3 * *"] },
+
+  // Non-secret settings. Secrets (API keys) are set with `wrangler secret put`.
+  // The offline scripts read this block too, so there is a single source of truth.
+  "vars": {
+    // Use the URL WITHOUT an explicit port (443): Workers subrequests to
+    // non-standard ports are not guaranteed to work.
+    "QDRANT_URL": "https://949e3b73-eeaa-4ff4-8d90-d629e7d04871.europe-west6-0.gcp.cloud.qdrant.io",
+    "QDRANT_COLLECTION": "kicad-3d-models",
+    // Model identifier as listed in the Qdrant Cloud console (Inference tab).
+    "EMBEDDING_MODEL": "intfloat/multilingual-e5-small",
+    "EMBEDDING_DIMENSIONS": "384",
+    // E5 models need "query: " / "passage: " prefixes. Leave empty for MiniLM.
+    // Measured on Qdrant Cloud Inference (intfloat/multilingual-e5-small): the
+    // results are identical with and without these prefixes, so the service
+    // seems to apply them itself. Kept explicit so the setup does not depend on that.
+    "EMBEDDING_QUERY_PREFIX": "query: ",
+    "EMBEDDING_DOCUMENT_PREFIX": "passage: ",
+    // Optional: force the origin used in download links (custom domain).
+    "PUBLIC_BASE_URL": "",
+    // MCP sessions: idle expiry, and the per-session tool-call budget (token bucket).
+    "MCP_SESSION_TTL_MINUTES": "1440",
+    "MCP_SESSION_RATE_PER_MINUTE": "20",
+    "MCP_SESSION_BURST": "20"
+  }
+}

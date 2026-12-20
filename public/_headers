@@ -1,0 +1,7 @@
+/*
+  X-Content-Type-Options: nosniff
+
+/models/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+  Content-Disposition: attachment

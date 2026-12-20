@@ -1,0 +1,67 @@
+# Data pipeline
+
+All steps run offline on a developer machine, in this order.
+
+## 1. `npm run sync-models -- <kicad-packages3D>`
+
+Copies every `*.step` of every `*.3dshapes` folder to `public/models/` and the
+upstream `LICENSE.md` next to them. It warns about files over 25 MiB (skipped:
+the static-asset hard limit) and about more than 20,000 files (the Free-plan cap).
+`--clean` first removes the previously copied library folders.
+
+## 2. `npm run build-catalog -- --footprints <kicad-footprints>`
+
+Produces `data/catalog.json` (array of `CatalogEntry`, see `src/shared/types.ts`).
+
+For each `*.pretty/*.kicad_mod`, `parseFootprint` extracts the description, the
+tags and the `(model ...)` references. A model reference such as
+`${KICAD9_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.wrl` is reduced
+to `Capacitor_SMD.3dshapes/C_1206_3216Metric.step`, so WRL or STEP references
+both match the STEP file on disk. Several footprints may share one model: their
+descriptions are joined with ` | ` (capped at 400 characters) and tags are merged.
+
+Models without any footprint keep an empty description and are indexed by name
+only; the script prints how many.
+
+## 3. `npm run index`
+
+Builds one document per entry with `buildDocumentText` and upserts it into
+Qdrant with `vector: {text, model}`, which makes the cluster embed it.
+
+- The collection is created on first run (`EMBEDDING_DIMENSIONS`, cosine distance).
+- Point ids are UUIDs derived from the model path: re-running is idempotent.
+- Batches of 48 documents, with exponential backoff on 429 and 5xx.
+- `--dry-run` prints sample documents without network access; `--limit N` indexes
+  a subset; `--recreate` drops and rebuilds the collection (needed when the
+  embedding model or its dimensions change).
+
+### Document format
+
+`buildDocumentText` writes, most discriminating words first (long texts are truncated):
+
+```
+Capacitor SMD. C 1206 3216 Metric. capacitor. imperial 1206 metric 3216. <footprint description>. <tags>
+```
+
+The same expansion rules are applied to queries (`normalizeQuery`); they live in
+one module so that both sides can never diverge.
+
+## Measuring the result
+
+`npm run eval` scores the index on the labelled query set; see
+[search-quality.md](search-quality.md). Run it after every change that requires
+re-indexing.
+
+## Configuration source
+
+The scripts read non-secret settings from `wrangler.jsonc` (`vars`) and secrets
+from `.dev.vars` or the environment, so the indexed model is always the model
+the Worker queries with.
+
+## When to re-run
+
+| Change | Action |
+| --- | --- |
+| New KiCad library release | `sync-models --clean`, `build-catalog`, `index`, `deploy` |
+| Edit of `src/shared/text.ts` expansion rules | `index` (and `--recreate` if the model changed) |
+| Different embedding model | Update `wrangler.jsonc`, then `index --recreate`, then `deploy` |

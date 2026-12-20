@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.dev.vars
+dist/
+#data/
+#public/models/*
+!public/models/.gitkeep
+*.log
+.DS_Store

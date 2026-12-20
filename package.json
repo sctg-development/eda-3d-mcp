@@ -1,0 +1,49 @@
+{
+  "name": "kicad-3d-mcp",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Semantic search and delivery of the KiCad 3D model library (STEP), with an MCP endpoint, on Cloudflare Workers + Qdrant Cloud free tiers.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "vite build && wrangler deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p web/tsconfig.json",
+    "test": "vitest run",
+    "sync-models": "tsx scripts/sync-models.ts",
+    "build-catalog": "tsx scripts/build-catalog.ts",
+    "index": "tsx scripts/index-qdrant.ts",
+    "eval": "tsx scripts/eval-search.ts",
+    "step-survey": "tsx scripts/step-survey.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.3",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.19.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  },
+  "dependencies": {
+    "@heroui/react": "^3.2.9",
+    "@heroui/styles": "^3.2.9",
+    "@internationalized/date": "^3.12.4",
+    "react": "^19.3.1",
+    "react-aria": "^3.54.0",
+    "react-aria-components": "^1.23.0",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  }
+}
