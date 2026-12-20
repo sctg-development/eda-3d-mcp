@@ -9,7 +9,7 @@ interface McpHintProps {
 
 /** The "use it from Claude" panel: the one-line install command, copyable. */
 export function McpHint({ endpoint }: McpHintProps) {
-  const command = `claude mcp add --transport http kicad-3d ${endpoint}`;
+  const command = `claude mcp add --transport http eda-3d ${endpoint} --header "Authorization: Bearer xxxx" `;
   const copy = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(command);
