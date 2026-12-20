@@ -54,13 +54,26 @@ Durable Object per session), JSON responses only.
 | `GET` | `405`: no server-initiated SSE stream. |
 
 Status codes: `400` missing session header, malformed JSON, unsupported
-`MCP-Protocol-Version`, or `initialize` inside a batch; `401` bad bearer token;
+`MCP-Protocol-Version`, or `initialize` inside a batch; `401` unknown bearer token;
 `404` unknown, expired or closed session (the client must send a new
-`initialize`); `413` body over 64 KiB; `429` rate limit (with `Retry-After`).
+`initialize`); `413` body over 64 KiB; `429` rate limit or anonymous daily quota (with `Retry-After`).
 Error bodies are JSON-RPC errors with `id: null`.
 
-If the secret `MCP_AUTH_TOKEN` is set, every request needs
-`Authorization: Bearer <token>`. Protocol versions: 2025-06-18, 2025-03-26,
+### Authentication and anonymous quota
+
+`MCP_AUTH_TOKEN` is a secret holding one or more bearer tokens separated by
+commas (`tokenA,tokenB`; blanks around entries are ignored).
+
+| Caller | Result |
+| --- | --- |
+| No token configured on the server | Everyone is treated as authenticated; no daily quota |
+| `Authorization: Bearer <token>` matching one of the tokens | Authenticated, no daily quota |
+| No `Authorization` header | Anonymous: limited to `MCP_ANON_DAILY_LIMIT` billable messages per IP address and UTC day (default 100), and `MCP_ANON_GLOBAL_DAILY_LIMIT` for all anonymous callers together (default 1000); then `429` with `Retry-After` until 00:00 UTC |
+| `Authorization` header matching no token | `401` (deliberately not downgraded to anonymous, so a client typo is visible) |
+
+Billable messages are `initialize` and `tools/call`; `tools/list`, `ping` and
+notifications are free. Counters are exact (a SQLite Durable Object, see
+architecture.md). Protocol versions: 2025-06-18, 2025-03-26,
 2024-11-05 (the client's version is echoed when supported and remembered for the session).
 
 Sessions are deleted after `MCP_SESSION_TTL_MINUTES` of inactivity (default

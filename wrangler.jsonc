@@ -18,8 +18,17 @@
 
   // One Durable Object per MCP session. Only SQLite-backed classes exist on the
   // Workers Free plan, hence new_sqlite_classes (a KV-backed class cannot be created there).
-  "durable_objects": { "bindings": [{ "name": "MCP_SESSIONS", "class_name": "McpSession" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["McpSession"] }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "MCP_SESSIONS", "class_name": "McpSession" },
+      // Single object holding the daily counters of anonymous callers (see src/quota.ts).
+      { "name": "ANON_QUOTA", "class_name": "DailyQuota" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["McpSession"] },
+    { "tag": "v2", "new_sqlite_classes": ["DailyQuota"] }
+  ],
 
   // Per-IP rate limiting. period must be 10 or 60 seconds. Counters are kept
   // per Cloudflare location and are eventually consistent: this is an abuse
@@ -54,6 +63,10 @@
     // MCP sessions: idle expiry, and the per-session tool-call budget (token bucket).
     "MCP_SESSION_TTL_MINUTES": "1440",
     "MCP_SESSION_RATE_PER_MINUTE": "20",
-    "MCP_SESSION_BURST": "20"
+    "MCP_SESSION_BURST": "20",
+    // Daily budget (UTC day) of callers without a valid bearer token, counting
+    // initialize and tools/call messages. Only applies when MCP_AUTH_TOKEN is set.
+    "MCP_ANON_DAILY_LIMIT": "100",
+    "MCP_ANON_GLOBAL_DAILY_LIMIT": "1000"
   }
 }

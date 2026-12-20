@@ -4,6 +4,7 @@
  * Non-secret values come from `vars` in wrangler.jsonc; secrets are set with
  * `wrangler secret put` (or `.dev.vars` during local development).
  */
+import type { DailyQuota } from "./quota";
 import type { McpSession } from "./session";
 
 export interface Env {
@@ -11,6 +12,8 @@ export interface Env {
   ASSETS: Fetcher;
   /** One Durable Object per MCP session (SQLite-backed, allowed on the Free plan). */
   MCP_SESSIONS: DurableObjectNamespace<McpSession>;
+  /** Daily quota counters for anonymous /mcp callers. Optional: absent means "no quota". */
+  ANON_QUOTA?: DurableObjectNamespace<DailyQuota>;
   /** Per-IP limiter for /api/* and /mcp. Optional: absent means "no limit". */
   RATE_LIMITER?: RateLimit;
   /** Stricter per-IP limiter for session creation. Optional. */
@@ -34,13 +37,22 @@ export interface Env {
   /** Burst size of the per-session limiter (default 20). */
   MCP_SESSION_BURST?: string;
 
+  /** Billable /mcp messages per anonymous IP address and UTC day (default 100). */
+  MCP_ANON_DAILY_LIMIT?: string;
+  /** Billable /mcp messages per UTC day for all anonymous callers together (default 1000). */
+  MCP_ANON_GLOBAL_DAILY_LIMIT?: string;
+
   /** Secret: Qdrant database API key. */
   QDRANT_API_KEY: string;
   /** Secret, optional: Qdrant Cloud management API key, used to resume a suspended cluster. */
   QDRANT_CLOUD_API_KEY?: string;
   /** Optional: full URL of the cluster "unsuspend" management endpoint. */
   QDRANT_UNSUSPEND_URL?: string;
-  /** Secret, optional: when set, /mcp requires `Authorization: Bearer <token>`. */
+  /**
+   * Secret, optional: comma-separated list of accepted bearer tokens. When set,
+   * callers without a token are anonymous (daily quota) and callers with an
+   * unknown token get 401. When empty, /mcp is open and unmetered.
+   */
   MCP_AUTH_TOKEN?: string;
 }
 

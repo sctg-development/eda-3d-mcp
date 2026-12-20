@@ -73,14 +73,17 @@ flowchart LR
 | Shortlist (max 100 models) | Building a download script for a whole bill of materials |
 | Token bucket (memory only) | Per-session throttling of tool calls |
 
-## Rate limiting (two layers)
+## Rate limiting (three layers)
 
 | Layer | Mechanism | Scope | Exactness |
 | --- | --- | --- | --- |
 | Edge | Workers Rate Limiting bindings `RATE_LIMITER` (60 / 60 s) and `INIT_LIMITER` (10 / 60 s) | Per client IP, for `/api/search`, `/mcp`, and session creation | Counted **per Cloudflare location**, eventually consistent; an abuse brake, not a quota |
+| Anonymous quota | `DailyQuota` Durable Object (SQLite table `usage(day, key, used)`), only when `MCP_AUTH_TOKEN` is set | Per hashed IP and globally, per UTC day, for callers without a valid bearer token; counts `initialize` and `tools/call` | Exact and strongly consistent; the Rate Limiting binding cannot do this because it only supports 10 s / 60 s periods |
 | Session | Token bucket in the Durable Object (default burst 20, refill 20 per minute) | Per MCP session, `tools/call` only | Exact for a live session; the bucket is not persisted, which is harmless because an idle bucket is full again anyway |
 
-The edge limiter fails open: if the binding is missing or errors, requests are
+Refused anonymous requests still count as Worker invocations: the quota
+protects Qdrant and Durable Object usage, not the Worker request quota. Both
+the edge limiter and the anonymous quota fail open: if the binding is missing or errors, requests are
 allowed, because a limiter outage must not take the service down. Hitting the
 per-session budget returns a normal tool result with `isError: true` and a
 retry delay, so the model can wait and retry; hitting the IP limiter returns

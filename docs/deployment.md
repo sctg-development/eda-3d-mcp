@@ -28,11 +28,11 @@
    npx wrangler secret put QDRANT_API_KEY
    npx wrangler secret put QDRANT_CLOUD_API_KEY   # optional
    npx wrangler secret put QDRANT_UNSUSPEND_URL   # optional
-   npx wrangler secret put MCP_AUTH_TOKEN         # optional
+   npx wrangler secret put MCP_AUTH_TOKEN         # optional, comma-separated list of bearer tokens
    ```
 6. `npm run deploy` (builds the web app and the Worker with Vite, then runs
-   `wrangler deploy`). The first deployment applies the `v1` migration that creates
-   the SQLite-backed `McpSession` class (required on the Free plan) and registers
+   `wrangler deploy`). The first deployment applies the `v1` and `v2` migrations that create
+   the SQLite-backed `McpSession` and `DailyQuota` classes (required on the Free plan) and registers
    the two rate-limit bindings. If `namespace_id` 41001 or 41002 is already used
    by another Worker of your account, pick other integers first.
 7. Verify:

@@ -10,5 +10,8 @@ QDRANT_API_KEY=
 QDRANT_CLOUD_API_KEY=
 QDRANT_UNSUSPEND_URL=
 
-# Optional: require "Authorization: Bearer <token>" on /mcp.
+# Optional: comma-separated list of accepted bearer tokens for /mcp, e.g. "tokenA,tokenB".
+# When set, callers without a token are anonymous and share a small daily quota
+# (MCP_ANON_DAILY_LIMIT per IP, MCP_ANON_GLOBAL_DAILY_LIMIT overall, see wrangler.jsonc);
+# callers with an unknown token get 401. When empty, /mcp is open and unmetered.
 MCP_AUTH_TOKEN=

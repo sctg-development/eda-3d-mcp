@@ -5,7 +5,8 @@
  * wrangler.jsonc); the web page and the STEP files are served by the asset
  * store without invoking the Worker.
  */
-import type { Env } from "./env";
+import { classifyCaller, countBillableMessages } from "./auth";
+import { readInt, type Env } from "./env";
 import { SUPPORTED_PROTOCOL_VERSIONS } from "./mcp";
 import { modelUrl } from "./models";
 import { keepAlive } from "./qdrant";
@@ -16,6 +17,7 @@ import type { SearchResult } from "./shared/types";
 
 // The Durable Object class must be exported from the Worker entry point.
 export { McpSession } from "./session";
+export { DailyQuota } from "./quota";
 
 const DEFAULT_LIMIT = 8;
 const MAX_LIMIT = 20;
@@ -105,15 +107,41 @@ async function allowed(limiter: RateLimit | undefined, key: string): Promise<boo
   }
 }
 
-/** Constant-time-ish comparison of the bearer token (length leak is acceptable here). */
-function isAuthorized(request: Request, env: Env): boolean {
-  if (!env.MCP_AUTH_TOKEN) return true;
-  const header = request.headers.get("authorization") ?? "";
-  const expected = `Bearer ${env.MCP_AUTH_TOKEN}`;
-  if (header.length !== expected.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) diff |= header.charCodeAt(i) ^ expected.charCodeAt(i);
-  return diff === 0;
+/** Hex SHA-256 prefix of the IP: enough to tell callers apart without storing addresses. */
+async function hashedClientKey(ip: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+  return [...new Uint8Array(digest).slice(0, 8)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Charges the anonymous daily quota for the billable messages of a request.
+ *
+ * Fails open like `allowed`: a quota outage must not take the service down.
+ *
+ * @returns A 429 response when the quota is exhausted, otherwise null.
+ */
+async function enforceAnonymousQuota(env: Env, ip: string, payload: unknown): Promise<Response | null> {
+  const cost = countBillableMessages(payload);
+  if (cost === 0 || !env.ANON_QUOTA) return null;
+  const callerLimit = readInt(env.MCP_ANON_DAILY_LIMIT, 100, 0, 1_000_000);
+  const globalLimit = readInt(env.MCP_ANON_GLOBAL_DAILY_LIMIT, 1000, 0, 10_000_000);
+  try {
+    const reply = await env.ANON_QUOTA.get(env.ANON_QUOTA.idFromName("anonymous")).consume(
+      await hashedClientKey(ip),
+      cost,
+      callerLimit,
+      globalLimit,
+    );
+    if (reply.ok) return null;
+    const message =
+      reply.scope === "caller"
+        ? "Anonymous daily quota exceeded; send a valid Authorization: Bearer token for unlimited use"
+        : "Anonymous daily quota exhausted for all users; send a valid Authorization: Bearer token";
+    return rpcError(429, -32000, message, { "retry-after": String(reply.retryAfterSeconds) });
+  } catch (error) {
+    console.error("Anonymous quota failure, allowing the request", error);
+    return null;
+  }
 }
 
 /** JSON-RPC style error body for the MCP endpoint. */
@@ -170,7 +198,8 @@ async function handleMcp(request: Request, env: Env): Promise<Response> {
       headers: { allow: "POST, DELETE, OPTIONS", ...CORS_HEADERS },
     });
   }
-  if (!isAuthorized(request, env)) {
+  const caller = classifyCaller(request.headers.get("authorization"), env.MCP_AUTH_TOKEN);
+  if (caller === "invalid") {
     return rpcError(401, -32001, "Unauthorized", { "www-authenticate": 'Bearer realm="kicad-3d-mcp"' });
   }
 
@@ -203,6 +232,11 @@ async function handleMcp(request: Request, env: Env): Promise<Response> {
   const announced = request.headers.get("mcp-protocol-version");
   if (announced && !(SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(announced)) {
     return rpcError(400, -32600, `Unsupported MCP-Protocol-Version: ${announced.slice(0, 40)}`);
+  }
+
+  if (caller === "anonymous") {
+    const refused = await enforceAnonymousQuota(env, ip, payload);
+    if (refused) return refused;
   }
 
   if (isInitializeRequest(payload)) {
