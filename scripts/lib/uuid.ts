@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
  * points instead of creating duplicates.
  */
 export function uuidFromPath(path: string): string {
-  const hash = createHash("sha1").update(`kicad-3d-mcp:${path}`).digest();
+  const hash = createHash("sha1").update(`eda-3d-mcp:${path}`).digest();
   hash[6] = ((hash[6] as number) & 0x0f) | 0x50; // version 5
   hash[8] = ((hash[8] as number) & 0x3f) | 0x80; // RFC 4122 variant
   const hex = hash.subarray(0, 16).toString("hex");

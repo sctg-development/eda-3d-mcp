@@ -1,6 +1,6 @@
 # REST API and MCP reference
 
-Base URL: the Worker origin, for example `https://kicad-3d-mcp.<subdomain>.workers.dev`.
+Base URL: the Worker origin, for example `https://eda-3d-mcp.<subdomain>.workers.dev`.
 
 ## REST
 

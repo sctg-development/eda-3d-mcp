@@ -23,7 +23,7 @@ import {
 import type { SearchHit, SearchResult } from "./shared/types";
 import type { BucketDecision } from "./shared/token-bucket";
 
-const SERVER_NAME = "kicad-3d-mcp";
+const SERVER_NAME = "eda-3d-mcp";
 const SERVER_VERSION = "0.2.0";
 /** Newest first. The client's requested version is echoed back when we support it. */
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;

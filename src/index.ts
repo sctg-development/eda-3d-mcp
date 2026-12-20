@@ -200,7 +200,7 @@ async function handleMcp(request: Request, env: Env): Promise<Response> {
   }
   const caller = classifyCaller(request.headers.get("authorization"), env.MCP_AUTH_TOKEN);
   if (caller === "invalid") {
-    return rpcError(401, -32001, "Unauthorized", { "www-authenticate": 'Bearer realm="kicad-3d-mcp"' });
+    return rpcError(401, -32001, "Unauthorized", { "www-authenticate": 'Bearer realm="eda-3d-mcp"' });
   }
 
   const ip = clientKey(request);
