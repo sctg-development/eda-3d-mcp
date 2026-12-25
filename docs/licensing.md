@@ -14,6 +14,15 @@ unmodified, which implies:
 - Do not present the service as endorsed by the KiCad project.
 - If you ever **modify** a model, the modified file is shared under the same license.
 
+## Our own models
+
+`public/models/SCTG_Custom.3dshapes/` holds models that KiCad does not provide.
+They are drawn by SCTG Development from the manufacturers' dimensions, not copied
+from the manufacturers' files, and are shared under the same terms as the KiCad
+libraries (CC-BY-SA 4.0 with the design exception), so that one rule covers every
+file of the service. Do not credit them to KiCad. Product names identify the parts
+only; they belong to their owners.
+
 ## The search index
 
 The catalog and the embeddings are derived from model names and footprint

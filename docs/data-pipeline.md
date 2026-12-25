@@ -7,7 +7,8 @@ All steps run offline on a developer machine, in this order.
 Copies every `*.step` of every `*.3dshapes` folder to `public/models/` and the
 upstream `LICENSE.md` next to them. It warns about files over 25 MiB (skipped:
 the static-asset hard limit) and about more than 20,000 files (the Free-plan cap).
-`--clean` first removes the previously copied library folders.
+`--clean` first removes the previously copied library folders, except
+`SCTG_Custom.3dshapes`: our own models exist nowhere else.
 
 ## 2. `npm run build-catalog -- --footprints <kicad-footprints>`
 
@@ -20,8 +21,19 @@ to `Capacitor_SMD.3dshapes/C_1206_3216Metric.step`, so WRL or STEP references
 both match the STEP file on disk. Several footprints may share one model: their
 descriptions are joined with ` | ` (capped at 400 characters) and tags are merged.
 
+Our own models have no KiCad footprint. Their description, tags and matching
+footprint names are written by hand in `data/custom-models.json`.
+
 Models without any footprint keep an empty description and are indexed by name
 only; the script prints how many.
+
+### Adding a model of our own
+
+1. Copy the STEP file to `public/models/SCTG_Custom.3dshapes/`. Its origin must be the
+   origin of the footprint, with z = 0 on the board surface.
+2. Name it after the part. Add `_Envelope` when it only shows the outside volume.
+3. Add its entry to `data/custom-models.json`, and say there what is not exact.
+4. Run steps 2 and 3 of this page, then `npm run deploy`.
 
 ## 3. `npm run index`
 
@@ -63,5 +75,6 @@ the Worker queries with.
 | Change | Action |
 | --- | --- |
 | New KiCad library release | `sync-models --clean`, `build-catalog`, `index`, `deploy` |
+| New model of our own | `build-catalog`, `index`, `deploy` |
 | Edit of `src/shared/text.ts` expansion rules | `index` (and `--recreate` if the model changed) |
 | Different embedding model | Update `wrangler.jsonc`, then `index --recreate`, then `deploy` |

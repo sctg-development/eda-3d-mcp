@@ -10,6 +10,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } fr
 import { join } from "node:path";
 import { PROJECT_ROOT } from "./lib/config";
 
+/** Models drawn for this project: they have no upstream copy, so `--clean` must never delete them. */
+const CUSTOM_LIBRARY = "SCTG_Custom.3dshapes";
 /** Cloudflare Workers static assets: hard per-file limit. */
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** Cloudflare Workers Free: maximum number of static asset files per version. */
@@ -26,9 +28,9 @@ function main(): void {
   mkdirSync(destinationRoot, { recursive: true });
 
   if (args.includes("--clean")) {
-    // Only remove library folders, never the .gitkeep placeholder.
+    // Only remove the folders copied from KiCad, never the .gitkeep placeholder nor our own models.
     for (const entry of readdirSync(destinationRoot, { withFileTypes: true })) {
-      if (entry.isDirectory() && entry.name.endsWith(".3dshapes")) {
+      if (entry.isDirectory() && entry.name.endsWith(".3dshapes") && entry.name !== CUSTOM_LIBRARY) {
         rmSync(join(destinationRoot, entry.name), { recursive: true, force: true });
       }
     }

@@ -128683,6 +128683,98 @@
   ]
  },
  {
+  "path": "SCTG_Custom.3dshapes/FiberOptic_Emitter_SFH757V_Horizontal.step",
+  "library": "SCTG_Custom",
+  "name": "FiberOptic_Emitter_SFH757V_Horizontal",
+  "sizeBytes": 319463,
+  "description": "SFH757V plastic optical fiber emitter, LED in white housing with knurled clamping nut for 2.2 mm fiber, horizontal, through hole",
+  "tags": [
+   "fiber",
+   "fibre",
+   "optic",
+   "emitter",
+   "transmitter",
+   "LED",
+   "POF",
+   "SFH757V",
+   "connector"
+  ],
+  "footprints": []
+ },
+ {
+  "path": "SCTG_Custom.3dshapes/FiberOptic_Receiver_SFH250V_Horizontal.step",
+  "library": "SCTG_Custom",
+  "name": "FiberOptic_Receiver_SFH250V_Horizontal",
+  "sizeBytes": 319463,
+  "description": "SFH250V plastic optical fiber receiver, photodiode in black housing with knurled clamping nut for 2.2 mm fiber, horizontal, through hole",
+  "tags": [
+   "fiber",
+   "fibre",
+   "optic",
+   "receiver",
+   "photodiode",
+   "POF",
+   "SFH250V",
+   "connector"
+  ],
+  "footprints": []
+ },
+ {
+  "path": "SCTG_Custom.3dshapes/Fuse_PPTC_1812_4532Metric.step",
+  "library": "SCTG_Custom",
+  "name": "Fuse_PPTC_1812_4532Metric",
+  "sizeBytes": 17888,
+  "description": "Resettable fuse PPTC SMD 1812 (4532 Metric), 0.75 mm high",
+  "tags": [
+   "fuse",
+   "PPTC",
+   "PTC",
+   "resettable",
+   "polyfuse",
+   "1812"
+  ],
+  "footprints": [
+   "Fuse_1812_4532Metric"
+  ]
+ },
+ {
+  "path": "SCTG_Custom.3dshapes/Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal_Envelope.step",
+  "library": "SCTG_Custom",
+  "name": "Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal_Envelope",
+  "sizeBytes": 97148,
+  "description": "Molex KK-254 header 22-05-7088, 8 pins, right angle, horizontal, ENVELOPE ONLY: outside volume, the shape of the housing is not drawn",
+  "tags": [
+   "connector",
+   "Molex",
+   "KK-254",
+   "header",
+   "right angle",
+   "horizontal",
+   "22-05-7088",
+   "envelope"
+  ],
+  "footprints": []
+ },
+ {
+  "path": "SCTG_Custom.3dshapes/USB_C_Receptacle_HRO_TYPE-C-31-M-12.step",
+  "library": "SCTG_Custom",
+  "name": "USB_C_Receptacle_HRO_TYPE-C-31-M-12",
+  "sizeBytes": 261791,
+  "description": "USB Type-C receptacle for USB 2.0, 16 contacts, HRO TYPE-C-31-M-12, simplified model from the datasheet dimensions",
+  "tags": [
+   "USB",
+   "USB-C",
+   "Type-C",
+   "receptacle",
+   "connector",
+   "HRO",
+   "TYPE-C-31-M-12"
+  ],
+  "footprints": [
+   "USB_C_Receptacle_HRO_TYPE-C-31-M-12"
+  ]
+ },
+ {
   "path": "Sensor_Audio.3dshapes/CUI_CMC-4013-SMT.step",
   "library": "Sensor_Audio",
   "name": "CUI_CMC-4013-SMT",

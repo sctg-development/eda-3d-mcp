@@ -8,8 +8,11 @@
  * Why footprints: the STEP files carry no metadata, but each `.kicad_mod`
  * declares a human description ("Capacitor SMD 1206, reflow soldering...") and
  * the model it uses. Joining the two gives the embedding model real words.
+ *
+ * Our own models (`SCTG_Custom.3dshapes`) have no KiCad footprint: their words
+ * are written by hand in `data/custom-models.json`.
  */
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { PROJECT_ROOT } from "./lib/config";
 import { parseFootprint } from "../src/shared/footprint";
@@ -30,6 +33,22 @@ interface Accumulator {
   descriptions: string[];
   tags: Set<string>;
   footprints: string[];
+}
+
+/**
+ * Adds the hand-written metadata of our own models (`{ "<path>": { description, tags, footprints } }`).
+ * A missing file is accepted: a checkout without custom models stays valid.
+ */
+function addCustomMetadata(byModel: Map<string, Accumulator>): void {
+  const file = join(PROJECT_ROOT, "data", "custom-models.json");
+  if (!existsSync(file)) return;
+  const custom = JSON.parse(readFileSync(file, "utf8")) as Record<
+    string,
+    { description: string; tags: string[]; footprints: string[] }
+  >;
+  for (const [path, entry] of Object.entries(custom)) {
+    byModel.set(path, { descriptions: [entry.description], tags: new Set(entry.tags), footprints: entry.footprints });
+  }
 }
 
 /** Scans every `*.pretty/*.kicad_mod` and groups metadata by referenced model path. */
@@ -62,6 +81,8 @@ function main(): void {
   if (!footprintsRoot) {
     console.warn("No --footprints given: the catalog will contain names only, so search quality will be lower.");
   }
+
+  addCustomMetadata(metadata);
 
   const entries: CatalogEntry[] = [];
   for (const directory of readdirSync(modelsRoot, { withFileTypes: true })) {

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Workers Free requests | 100,000 per day | Cloudflare Workers limits. Static asset hits do not invoke the Worker thanks to `run_worker_first`. |
 | Worker CPU time | 10 ms per request | Waiting on Qdrant does not count as CPU. |
-| Static assets | 20,000 files per version, 25 MiB per file | Current library: 7258 files, none above 25 MiB. |
+| Static assets | 20,000 files per version, 25 MiB per file | Current library: 7263 files (7258 from KiCad, 5 of our own), none above 25 MiB. |
 | Subrequests | 50 per invocation | A search uses 1 (up to ~7 when waking the cluster). |
 | Durable Objects Free requests | 100,000 per day | Includes RPC calls and alarm invocations. **Each MCP call uses one**, in addition to its Worker request. |
 | Durable Objects Free duration | 13,000 GB-s per day | A session object is active only while handling a call (no SSE, no WebSocket). A long cluster wake-up holds the object for up to ~25 s. |

@@ -1,0 +1,27 @@
+{
+ "SCTG_Custom.3dshapes/FiberOptic_Receiver_SFH250V_Horizontal.step": {
+  "description": "SFH250V plastic optical fiber receiver, photodiode in black housing with knurled clamping nut for 2.2 mm fiber, horizontal, through hole",
+  "tags": ["fiber", "fibre", "optic", "receiver", "photodiode", "POF", "SFH250V", "connector"],
+  "footprints": []
+ },
+ "SCTG_Custom.3dshapes/FiberOptic_Emitter_SFH757V_Horizontal.step": {
+  "description": "SFH757V plastic optical fiber emitter, LED in white housing with knurled clamping nut for 2.2 mm fiber, horizontal, through hole",
+  "tags": ["fiber", "fibre", "optic", "emitter", "transmitter", "LED", "POF", "SFH757V", "connector"],
+  "footprints": []
+ },
+ "SCTG_Custom.3dshapes/USB_C_Receptacle_HRO_TYPE-C-31-M-12.step": {
+  "description": "USB Type-C receptacle for USB 2.0, 16 contacts, HRO TYPE-C-31-M-12, simplified model from the datasheet dimensions",
+  "tags": ["USB", "USB-C", "Type-C", "receptacle", "connector", "HRO", "TYPE-C-31-M-12"],
+  "footprints": ["USB_C_Receptacle_HRO_TYPE-C-31-M-12"]
+ },
+ "SCTG_Custom.3dshapes/Fuse_PPTC_1812_4532Metric.step": {
+  "description": "Resettable fuse PPTC SMD 1812 (4532 Metric), 0.75 mm high",
+  "tags": ["fuse", "PPTC", "PTC", "resettable", "polyfuse", "1812"],
+  "footprints": ["Fuse_1812_4532Metric"]
+ },
+ "SCTG_Custom.3dshapes/Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal_Envelope.step": {
+  "description": "Molex KK-254 header 22-05-7088, 8 pins, right angle, horizontal, ENVELOPE ONLY: outside volume, the shape of the housing is not drawn",
+  "tags": ["connector", "Molex", "KK-254", "header", "right angle", "horizontal", "22-05-7088", "envelope"],
+  "footprints": []
+ }
+}
