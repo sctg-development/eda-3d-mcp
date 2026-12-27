@@ -54,7 +54,10 @@ async function ensureCollection(config: ScriptConfig, recreate: boolean): Promis
   if (recreate) await qdrant(config, "DELETE", path);
 
   const existing = await qdrant(config, "GET", path);
-  if (existing.ok) return;
+  if (existing.ok) {
+    await ensureSizeIndexes(config);
+    return;
+  }
   if (existing.status !== 404) throw new Error(`Cannot inspect collection: HTTP ${existing.status} ${await existing.text()}`);
 
   const created = await qdrant(config, "PUT", path, {
@@ -62,6 +65,19 @@ async function ensureCollection(config: ScriptConfig, recreate: boolean): Promis
   });
   if (!created.ok) throw new Error(`Cannot create collection: HTTP ${created.status} ${await created.text()}`);
   console.log(`Created collection ${config.collection} (${config.dimensions} dimensions, cosine).`);
+  await ensureSizeIndexes(config);
+}
+
+/**
+ * Declares the sizes as numbers to filter on. Qdrant Cloud may refuse a filter on a field without index, and
+ * creating an index that exists changes nothing.
+ */
+async function ensureSizeIndexes(config: ScriptConfig): Promise<void> {
+  for (const field of ["size.length", "size.width", "size.height"]) {
+    const path = `/collections/${encodeURIComponent(config.collection)}/index?wait=true`;
+    const answer = await qdrant(config, "PUT", path, { field_name: field, field_schema: "float" });
+    if (!answer.ok) throw new Error(`Cannot index ${field}: HTTP ${answer.status} ${await answer.text()}`);
+  }
 }
 
 async function main(): Promise<void> {
@@ -97,6 +113,8 @@ async function main(): Promise<void> {
         description: entry.description,
         tags: entry.tags,
         sizeBytes: entry.sizeBytes,
+        size: entry.size,
+        origin: entry.origin,
       },
     }));
 

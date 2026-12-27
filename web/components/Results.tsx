@@ -1,6 +1,6 @@
 import { ListBox } from "@heroui/react";
 import type { Key } from "react-aria-components";
-import { ApiError, describePath, type SearchResult } from "../lib/api";
+import { ApiError, describePath, previewUrl, type SearchResult } from "../lib/api";
 import { cx, formatDuration, formatSize } from "../lib/format";
 import { Spinner, TranscriptLine } from "./Glyphs";
 
@@ -108,10 +108,15 @@ export function Results({ state, selectedPath, onSelect, onRetry }: ResultsProps
                 <span aria-hidden="true" className="select-none text-claude opacity-0 group-data-[selected=true]:opacity-100">
                   ❯
                 </span>
+                {/* The name beside it says the same thing, so a screen reader can skip the picture. */}
+                {result.size && (
+                  <img src={previewUrl(result.path)} alt="" loading="lazy" width={64} height={48} className="mt-0.5 shrink-0 rounded" />
+                )}
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className={cx("truncate font-semibold group-data-[selected=true]:text-claude")}>{result.name}</span>
                   <span className="truncate text-xs text-dim" title={file}>
                     {library}
+                    {result.size && ` · ${result.size.length} × ${result.size.width} × ${result.size.height} mm`}
                     {formatSize(result.sizeBytes) && ` · ${formatSize(result.sizeBytes)}`}
                   </span>
                   {result.description && <span className="line-clamp-2 text-xs text-dim/80">{result.description}</span>}

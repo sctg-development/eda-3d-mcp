@@ -12,7 +12,9 @@
  "SCTG_Custom.3dshapes/USB_C_Receptacle_HRO_TYPE-C-31-M-12.step": {
   "description": "USB Type-C receptacle for USB 2.0, 16 contacts, HRO TYPE-C-31-M-12, simplified model from the datasheet dimensions",
   "tags": ["USB", "USB-C", "Type-C", "receptacle", "connector", "HRO", "TYPE-C-31-M-12"],
-  "footprints": ["USB_C_Receptacle_HRO_TYPE-C-31-M-12"]
+  "footprints": ["USB_C_Receptacle_HRO_TYPE-C-31-M-12"],
+  "source": "dimensions of the data sheet",
+  "fidelity": "simplified"
  },
  "SCTG_Custom.3dshapes/Fuse_PPTC_1812_4532Metric.step": {
   "description": "Resettable fuse PPTC SMD 1812 (4532 Metric), 0.75 mm high",
@@ -22,11 +24,21 @@
  "SCTG_Custom.3dshapes/Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal_Envelope.step": {
   "description": "Molex KK-254 header 22-05-7088, 8 pins, right angle, horizontal, ENVELOPE ONLY: outside volume, the shape of the housing is not drawn",
   "tags": ["connector", "Molex", "KK-254", "header", "right angle", "horizontal", "22-05-7088", "envelope"],
-  "footprints": []
+  "footprints": [],
+  "fidelity": "envelope"
  },
  "SCTG_Custom.3dshapes/Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal.step": {
   "description": "Molex KK-254 header 22-05-7088, 8 pins, 2.54 mm pitch, right angle, horizontal, friction lock, through hole, housing and contacts drawn",
   "tags": ["connector", "Molex", "KK-254", "header", "right angle", "horizontal", "friction lock", "22-05-7088"],
-  "footprints": []
+  "footprints": [],
+  "source": "drawn starting from a generic example of the TraceParts catalogue",
+  "fidelity": "detailed"
+ },
+ "SCTG_Custom.3dshapes/Osram-SFH3600-SFH4650.step": {
+  "description": "OSRAM MIDLED package, 3.1 x 2.25 x 1.6 mm: SFH 4650 infrared LED 850 nm (emitter) and SFH 3600 silicon NPN phototransistor (receiver), SMD, pad 1 on the right (+X)",
+  "tags": ["infrared", "IR", "LED", "emitter", "phototransistor", "receiver", "MIDLED", "OSRAM", "SFH4650", "SFH3600", "SMD"],
+  "footprints": [],
+  "source": "outside dimensions checked with the data sheets SFH 4650 v1.9 and SFH 3600 v1.7",
+  "fidelity": "detailed"
  }
 }

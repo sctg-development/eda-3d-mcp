@@ -8,9 +8,11 @@
  *
  * Tools exposed:
  *  - `search_3d_models`: natural-language search over the library.
- *  - `get_3d_model`: download URL and size of one STEP file.
+ *  - `get_3d_model`: download URL, dimensions, origin and picture of one STEP file.
+ *  - `match_footprints`: exact models of one footprint or of a whole board.
  *  - `manage_shortlist`: per-session list of chosen models, with a download script.
  */
+import { splitFootprintId, type FootprintMatch } from "./library";
 import { PublicError } from "./shared/errors";
 import { isValidModelPath } from "./shared/paths";
 import { isSafeRelativeDirectory, shellQuote } from "./shared/shell";
@@ -20,11 +22,13 @@ import {
   type RememberedResult,
   type SessionState,
 } from "./shared/session-state";
-import type { SearchHit, SearchResult } from "./shared/types";
+import { rankSubstitutes } from "./shared/similarity";
+import { splitIdentifier } from "./shared/text";
+import type { FootprintModel, ModelOrigin, ModelRecord, ModelSize, SearchHit, SearchResult, SizeLimits } from "./shared/types";
 import type { BucketDecision } from "./shared/token-bucket";
 
 const SERVER_NAME = "eda-3d-mcp";
-const SERVER_VERSION = "0.2.0";
+const SERVER_VERSION = "0.3.0";
 /** Newest first. The client's requested version is echoed back when we support it. */
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
 /** First revision that knows `structuredContent` in tool results. */
@@ -35,6 +39,14 @@ const MAX_LIMIT = 20;
 const MAX_QUERY_LENGTH = 200;
 /** Cap on `paths` / `results` arguments: each explicit path costs one asset lookup (50 subrequests max). */
 const MAX_ITEMS_PER_CALL = 20;
+/** Footprints accepted at once: more than the different ones of a large board. */
+const MAX_FOOTPRINTS = 200;
+const MAX_FOOTPRINT_CHARS = 200;
+/** Each suggestion costs one embedding, which the free plan counts. */
+const MAX_SUGGESTED_FOOTPRINTS = 10;
+const SUGGESTIONS_PER_FOOTPRINT = 3;
+/** Candidates compared by their numbers for each suggestion: one embedding whatever this value. */
+const SUBSTITUTE_CANDIDATES = 20;
 const DEFAULT_SCRIPT_DIRECTORY = "3dmodels";
 
 const INSTRUCTIONS =
@@ -42,17 +54,26 @@ const INSTRUCTIONS =
   "or 'condensateur 0805') to find KiCad 3D models. Use manage_shortlist to keep the models you " +
   "choose during this session (action 'add' with the result numbers of the latest search), then " +
   "'download_script' to get a shell script that downloads all of them. Single files can be fetched " +
-  "with `curl -fLO <url>`. The library is licensed CC-BY-SA 4.0 with an exception for designs; " +
-  "keep the attribution to the KiCad Libraries.";
+  "with `curl -fLO <url>`. When you know the footprints, for one part or a whole board, use match_footprints instead: " +
+  "it is exact. The library is licensed CC-BY-SA 4.0 with an exception for designs; " +
+  "keep the attribution to the KiCad Libraries, or to SCTG Development for the models whose origin says 'sctg'.";
 
 /** Services the MCP handler needs from its host. */
 export interface McpDeps {
   /** Runs the search pipeline. */
-  searchModels(query: string, limit: number): Promise<SearchHit[]>;
+  searchModels(query: string, limit: number, sizes: SizeLimits): Promise<SearchHit[]>;
   /** Returns file info, or `null` when the model does not exist. */
   getModelInfo(path: string): Promise<{ sizeBytes: number | null } | null>;
+  /** Returns what the library files say about a model, or `null` when they do not know it. */
+  getModelRecord(path: string): Promise<ModelRecord | null>;
+  /** Finds the models named by footprints, one answer per name, in the same order. */
+  matchFootprints(ids: readonly string[]): Promise<FootprintMatch[]>;
+  /** Returns the picture of a model as base64 WebP, or `null`. */
+  readPreview(path: string): Promise<string | null>;
   /** Builds the public download URL of a model path. */
   buildModelUrl(path: string): string;
+  /** Builds the public URL of the picture of a model. */
+  buildPreviewUrl(path: string): string;
   /** Consumes one unit of the session's tool-call budget. */
   checkToolBudget(): BucketDecision;
 }
@@ -79,6 +100,9 @@ const TOOLS = [
       properties: {
         query: { type: "string", description: "What you are looking for.", maxLength: MAX_QUERY_LENGTH },
         limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT },
+        max_length: { type: "number", exclusiveMinimum: 0, description: "Longest horizontal side, at most (mm)." },
+        max_width: { type: "number", exclusiveMinimum: 0, description: "Shortest horizontal side, at most (mm)." },
+        max_height: { type: "number", exclusiveMinimum: 0, description: "Height above the board, at most (mm)." },
       },
       required: ["query"],
     },
@@ -87,12 +111,43 @@ const TOOLS = [
     name: "get_3d_model",
     title: "Get a KiCad 3D model download link",
     description:
-      "Returns the download URL and size of one model, given its path as returned by search_3d_models " +
+      "Returns the download URL, the outside dimensions, the origin and a picture of one model, given its path as returned by search_3d_models " +
       "(for example 'Capacitor_SMD.3dshapes/C_1206_3216Metric.step').",
     inputSchema: {
       type: "object",
-      properties: { path: { type: "string", description: "Model path '<Library>.3dshapes/<File>.step'." } },
+      properties: {
+        path: { type: "string", description: "Model path '<Library>.3dshapes/<File>.step'." },
+        picture: { type: "boolean", default: true, description: "Join a small picture of the part to the answer." },
+      },
       required: ["path"],
+    },
+  },
+  {
+    name: "match_footprints",
+    title: "Find the 3D models of KiCad footprints",
+    description:
+      "Gives the exact 3D model of each footprint, from the KiCad libraries. Use it for one part or to check a whole board: " +
+      `up to ${MAX_FOOTPRINTS} names such as 'Capacitor_SMD:C_1206_3216Metric', as written in a .kicad_pcb file; the library is ` +
+      "optional. Tells which models are missing, and suggests the nearest ones, which must be checked. " +
+      "'add_to_shortlist' keeps the models found, for the download script of manage_shortlist.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        footprints: {
+          type: "array",
+          items: { type: "string", maxLength: MAX_FOOTPRINT_CHARS },
+          minItems: 1,
+          maxItems: MAX_FOOTPRINTS,
+          description: "Footprint names.",
+        },
+        suggest: {
+          type: "boolean",
+          default: true,
+          description: `Look for near models when there is no exact one (first ${MAX_SUGGESTED_FOOTPRINTS} footprints).`,
+        },
+        add_to_shortlist: { type: "boolean", default: false },
+      },
+      required: ["footprints"],
     },
   },
   {
@@ -152,6 +207,35 @@ function formatSize(bytes: number | null): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+/** Writes a length without useless zeros. */
+function mm(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+/** "3.1 x 2.25 mm, 1.6 mm high", with what goes below the board and a warning when the measure is not complete. */
+function formatDimensions(size: ModelSize): string {
+  const below = size.bottom < -0.05 ? `, ${mm(-size.bottom)} mm below the board` : "";
+  return `${mm(size.length)} x ${mm(size.width)} mm, ${mm(size.height)} mm high${below}${size.incomplete ? " (some faces were not measured)" : ""}`;
+}
+
+/** One line about the author, the fidelity and the source of a model. */
+function formatOrigin(origin: ModelOrigin): string {
+  const author = origin.author === "sctg" ? "SCTG Development" : "KiCad Libraries";
+  return [`Origin: ${author}, ${origin.license}`, origin.fidelity, origin.source].filter(Boolean).join("; ");
+}
+
+/** Reads the size limits of a search; `null` when one is not a positive number. */
+function readSizeLimits(args: Record<string, unknown>): SizeLimits | null {
+  const sizes: SizeLimits = {};
+  for (const [argument, name] of [["max_length", "maxLength"], ["max_width", "maxWidth"], ["max_height", "maxHeight"]] as const) {
+    const value = args[argument];
+    if (value === undefined) continue;
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+    sizes[name] = value;
+  }
+  return sizes;
+}
+
 /** Reads an optional array argument as strings; `null` when present but malformed. */
 function readStrings(value: unknown): string[] | null {
   if (value === undefined) return [];
@@ -175,8 +259,15 @@ async function runSearchTool(args: Record<string, unknown>, deps: McpDeps, state
   const requested = typeof args.limit === "number" && Number.isInteger(args.limit) ? args.limit : DEFAULT_LIMIT;
   const limit = Math.min(Math.max(requested, 1), MAX_LIMIT);
 
-  const hits = await deps.searchModels(query, limit);
-  const results: SearchResult[] = hits.map((hit) => ({ ...hit, url: deps.buildModelUrl(hit.path) }));
+  const sizes = readSizeLimits(args);
+  if (!sizes) return toolError("'max_length', 'max_width' and 'max_height' must be positive numbers, in millimetres.");
+
+  const hits = await deps.searchModels(query, limit, sizes);
+  const results: SearchResult[] = hits.map((hit) => ({
+    ...hit,
+    url: deps.buildModelUrl(hit.path),
+    ...(hit.size ? { previewUrl: deps.buildPreviewUrl(hit.path) } : {}),
+  }));
 
   state.lastResults = results.slice(0, MAX_LAST_RESULTS).map((r) => ({ path: r.path, sizeBytes: r.sizeBytes }));
   bump(state);
@@ -186,7 +277,10 @@ async function runSearchTool(args: Record<string, unknown>, deps: McpDeps, state
   }
   const lines = results.map((r, index) => {
     const description = r.description ? `\n   ${r.description}` : "";
-    return `${index + 1}. ${r.path} (${formatSize(r.sizeBytes)}, score ${r.score})${description}\n   ${r.url}`;
+    const dimensions = r.size ? `\n   ${formatDimensions(r.size)}` : "";
+    // Only our own models: repeating "KiCad" on every line would teach nothing.
+    const origin = r.origin?.author === "sctg" ? `\n   ${formatOrigin(r.origin)}` : "";
+    return `${index + 1}. ${r.path} (${formatSize(r.sizeBytes)}, score ${r.score})${description}${dimensions}${origin}\n   ${r.url}`;
   });
   return {
     content: [{ type: "text", text: `Found ${results.length} model(s) for "${query}":\n${lines.join("\n")}` }],
@@ -200,19 +294,134 @@ async function runGetModelTool(args: Record<string, unknown>, deps: McpDeps): Pr
   if (!isValidModelPath(path)) {
     return toolError("'path' must look like '<Library>.3dshapes/<File>.step' (as returned by search_3d_models).");
   }
-  const info = await deps.getModelInfo(path);
+  const record = await deps.getModelRecord(path);
+  // A model published before the library files were written again still has its STEP file.
+  const info = record ?? (await deps.getModelInfo(path));
   if (!info) return toolError(`No model found at '${path}'.`);
 
-  const url = deps.buildModelUrl(path);
-  const fileName = path.split("/")[1] ?? "model.step";
+  const exactPath = record?.path ?? path;
+  const url = deps.buildModelUrl(exactPath);
+  const fileName = exactPath.split("/")[1] ?? "model.step";
+  const picture = args.picture === false ? null : await deps.readPreview(exactPath);
+  const lines = [
+    `${exactPath} (${formatSize(info.sizeBytes)})`,
+    record?.description,
+    record?.size && `Dimensions: ${formatDimensions(record.size)}`,
+    record && formatOrigin(record.origin),
+    `Download: ${url}`,
+    // The name comes from the caller when the library files do not know the model: never trust it in a shell.
+    `Shell: curl -fL -o ${shellQuote(fileName)} ${shellQuote(url)}`,
+  ];
   return {
     content: [
-      {
-        type: "text",
-        text: `${path} (${formatSize(info.sizeBytes)})\nDownload: ${url}\nShell: curl -fL -o ${fileName} "${url}"`,
-      },
+      { type: "text", text: lines.filter(Boolean).join("\n") },
+      ...(picture ? [{ type: "image", data: picture, mimeType: "image/webp" }] : []),
     ],
-    structuredContent: { path, url, sizeBytes: info.sizeBytes },
+    structuredContent: {
+      ...(record ?? {}),
+      path: exactPath,
+      url,
+      sizeBytes: info.sizeBytes,
+      ...(picture ? { previewUrl: deps.buildPreviewUrl(exactPath) } : {}),
+    },
+  };
+}
+
+/** Says how a footprint places its model, when it is not simply at its origin. */
+function formatPlacement({ offset, rotate, scale }: FootprintModel): string {
+  const parts = [offset && `offset ${offset.join(" ")} mm`, rotate && `rotate ${rotate.join(" ")} deg`, scale && `scale ${scale.join(" ")}`];
+  const text = parts.filter(Boolean).join(", ");
+  return text ? ` [${text}]` : "";
+}
+
+/**
+ * Words to search for when a footprint has no exact model.
+ *
+ * The library name is kept: `Relay_SMD` says what the part is, which a bare order code never does.
+ */
+function footprintQuery(id: string): string {
+  const { library, name } = splitFootprintId(id);
+  return splitIdentifier(`${library ?? ""} ${name}`).join(" ").slice(0, MAX_QUERY_LENGTH);
+}
+
+/** Implements `match_footprints`. */
+async function runMatchTool(args: Record<string, unknown>, deps: McpDeps, state: SessionState): Promise<unknown> {
+  const { footprints } = args;
+  if (
+    !Array.isArray(footprints) ||
+    footprints.length === 0 ||
+    footprints.length > MAX_FOOTPRINTS ||
+    !footprints.every((id) => typeof id === "string" && id.trim() !== "" && id.length <= MAX_FOOTPRINT_CHARS)
+  ) {
+    return toolError(`'footprints' must be an array of 1 to ${MAX_FOOTPRINTS} names of at most ${MAX_FOOTPRINT_CHARS} characters.`);
+  }
+  // A board repeats the same footprints many times: answer once for each.
+  const matches = await deps.matchFootprints([...new Set(footprints as string[])]);
+
+  const lacking = matches.filter((m) => m.status === "missing_model" || m.status === "unknown");
+  const asked = args.suggest === false ? [] : lacking.slice(0, MAX_SUGGESTED_FOOTPRINTS);
+  const suggestions = new Map<string, (SearchHit & { differences: string[] })[]>();
+  let searchFailed = false;
+  await Promise.all(
+    asked.map(async ({ footprint }) => {
+      const query = footprintQuery(footprint);
+      if (!query) return;
+      try {
+        const candidates = await deps.searchModels(query, SUBSTITUTE_CANDIDATES, {});
+        suggestions.set(footprint, rankSubstitutes(splitFootprintId(footprint).name, candidates, SUGGESTIONS_PER_FOOTPRINT));
+      } catch (error) {
+        // The exact answers do not need the search: give them even when it is asleep.
+        console.error("Suggestion failure", error);
+        searchFailed = true;
+      }
+    }),
+  );
+
+  const results = matches.map(({ footprint, status, record }) => ({
+    footprint,
+    status,
+    ...(record && record.library !== splitFootprintId(footprint).library ? { library: record.library } : {}),
+    models: (record?.models ?? []).map((model) => (model.path ? { ...model, url: deps.buildModelUrl(model.path) } : model)),
+    ...(suggestions.has(footprint)
+      ? { suggestions: suggestions.get(footprint)?.map(({ path, score, size, differences }) => ({ path, score, size, differences, url: deps.buildModelUrl(path) })) }
+      : {}),
+  }));
+
+  const titles = { found: "Found", missing_model: "Known footprint, model missing", no_model: "No model on purpose", unknown: "Unknown footprint" };
+  const sections = (Object.keys(titles) as (keyof typeof titles)[]).flatMap((status) => {
+    const group = results.filter((result) => result.status === status);
+    if (group.length === 0) return [];
+    const lines = group.map((result) => {
+      const models = result.models.filter((m) => m.path).map((m) => `${m.path}${formatPlacement(m)}`).join(" + ");
+      const near = (result.suggestions ?? []).map((s) => {
+        const facts = [s.size && formatDimensions(s.size), s.differences.length > 0 && `DIFFERS: ${s.differences.join(", ")}`].filter(Boolean);
+        return `\n    near: ${s.path}${facts.length > 0 ? ` (${facts.join("; ")})` : ""}`;
+      }).join("");
+      return `- ${result.footprint}${models ? ` -> ${models}` : ""}${near}`;
+    });
+    return [`${titles[status]} (${group.length}):\n${lines.join("\n")}`];
+  });
+
+  const notes: string[] = [];
+  if (suggestions.size > 0) notes.push("The near models are guesses from the name: compare their dimensions with the data sheet.");
+  if (args.suggest !== false && lacking.length > asked.length) {
+    notes.push(`Suggestions were made for the first ${asked.length} of ${lacking.length} footprints without model.`);
+  }
+  if (searchFailed) notes.push("Some suggestions are missing: the search did not answer.");
+
+  if (args.add_to_shortlist === true) {
+    const paths = new Set(matches.flatMap((m) => (m.status === "found" ? (m.record?.models ?? []) : [])).flatMap((m) => m.path ?? []));
+    const fresh = [...paths].filter((path) => !state.shortlist.some((item) => item.path === path));
+    const kept = fresh.slice(0, MAX_SHORTLIST_ITEMS - state.shortlist.length);
+    state.shortlist.push(...kept.map((path) => ({ path, sizeBytes: null, addedAt: Date.now() })));
+    if (kept.length > 0) bump(state);
+    notes.push(`Shortlist: ${kept.length} added, ${state.shortlist.length} in total.`);
+    if (kept.length < fresh.length) notes.push(`${fresh.length - kept.length} did not fit (${MAX_SHORTLIST_ITEMS} at most).`);
+  }
+
+  return {
+    content: [{ type: "text", text: [...sections, ...notes].join("\n\n") }],
+    structuredContent: { results },
   };
 }
 
@@ -398,9 +607,11 @@ export async function handleMcpMessage(
             ? runSearchTool
             : name === "get_3d_model"
               ? runGetModelTool
-              : name === "manage_shortlist"
-                ? runShortlistTool
-                : null;
+              : name === "match_footprints"
+                ? runMatchTool
+                : name === "manage_shortlist"
+                  ? runShortlistTool
+                  : null;
         if (!runner) return fail(id, -32602, `Unknown tool: ${name || "(missing name)"}`);
 
         // Throttle only real work: listing tools or pinging stays free.

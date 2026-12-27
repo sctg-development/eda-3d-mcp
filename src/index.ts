@@ -8,12 +8,12 @@
 import { classifyCaller, countBillableMessages } from "./auth";
 import { readInt, type Env } from "./env";
 import { SUPPORTED_PROTOCOL_VERSIONS } from "./mcp";
-import { modelUrl } from "./models";
+import { modelUrl, previewUrl } from "./models";
 import { keepAlive } from "./qdrant";
 import { cachedSearchModels } from "./search";
 import type { McpSession, SessionReply } from "./session";
 import { PublicError } from "./shared/errors";
-import type { SearchResult } from "./shared/types";
+import type { SearchResult, SizeLimits } from "./shared/types";
 
 // The Durable Object class must be exported from the Worker entry point.
 export { McpSession } from "./session";
@@ -61,7 +61,20 @@ function errorResponse(error: unknown): Response {
   return json({ error: "Internal error" }, 500);
 }
 
-/** GET /api/search?q=...&limit=... */
+/** Reads the size limits of a search; `null` when one is not a positive number. */
+function readSizeLimits(parameters: URLSearchParams): SizeLimits | null {
+  const sizes: SizeLimits = {};
+  for (const name of ["maxLength", "maxWidth", "maxHeight"] as const) {
+    const text = parameters.get(name);
+    if (text === null) continue;
+    const value = Number(text);
+    if (!Number.isFinite(value) || value <= 0) return null;
+    sizes[name] = value;
+  }
+  return sizes;
+}
+
+/** GET /api/search?q=...&limit=...&maxLength=...&maxWidth=...&maxHeight=... */
 async function handleSearch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!(await allowed(env.RATE_LIMITER, `api:${clientKey(request)}`))) {
     return json({ error: "Rate limit exceeded" }, 429, { "retry-after": RATE_LIMIT_RETRY_AFTER_SECONDS });
@@ -73,11 +86,17 @@ async function handleSearch(request: Request, env: Env, ctx: ExecutionContext): 
   }
   const requested = Number.parseInt(url.searchParams.get("limit") ?? "", 10);
   const limit = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), MAX_LIMIT) : DEFAULT_LIMIT;
+  const sizes = readSizeLimits(url.searchParams);
+  if (!sizes) return json({ error: "'maxLength', 'maxWidth' and 'maxHeight' must be positive numbers (millimetres)." }, 400);
 
   try {
-    const hits = await cachedSearchModels(env, ctx, query, limit);
+    const hits = await cachedSearchModels(env, ctx, query, limit, sizes);
     const base = baseUrl(env, request);
-    const results: SearchResult[] = hits.map((hit) => ({ ...hit, url: modelUrl(base, hit.path) }));
+    const results: SearchResult[] = hits.map((hit) => ({
+      ...hit,
+      url: modelUrl(base, hit.path),
+      ...(hit.size ? { previewUrl: previewUrl(base, hit.path) } : {}),
+    }));
     return json({ query, count: results.length, results });
   } catch (error) {
     return errorResponse(error);

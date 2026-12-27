@@ -82,6 +82,6 @@ reads `.dev.vars`. Searches use the real Qdrant cluster and consume inference to
 ## Limits
 
 - The legend shows colour values, not material names: STEP files do not name them.
-- The Free plan allows 20,000 static files per Worker version; the library uses 7,300.
+- The Free plan allows 20,000 static files per Worker version; the library uses about 14,700, pictures included.
 - `web/step-viewer/engine` runs only the geometry listed in [step-engine.md](step-engine.md);
   anything else is skipped and reported in the status line.

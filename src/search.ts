@@ -5,7 +5,7 @@
 import type { Env } from "./env";
 import { searchPoints } from "./qdrant";
 import { candidateCount, rerank } from "./shared/ranking";
-import type { SearchHit } from "./shared/types";
+import type { SearchHit, SizeLimits } from "./shared/types";
 import { normalizeQuery } from "./shared/text";
 
 const CACHE_TTL_SECONDS = 3600;
@@ -19,10 +19,11 @@ const CACHE_TTL_SECONDS = 3600;
  * @param env Worker environment.
  * @param query Raw user query.
  * @param limit Number of results wanted (already clamped by the caller).
+ * @param sizes Largest dimensions accepted, in millimetres.
  */
-export async function searchModels(env: Env, query: string, limit: number): Promise<SearchHit[]> {
+export async function searchModels(env: Env, query: string, limit: number, sizes: SizeLimits = {}): Promise<SearchHit[]> {
   const normalized = normalizeQuery(query);
-  const points = await searchPoints(env, normalized.text, candidateCount(limit));
+  const points = await searchPoints(env, normalized.text, candidateCount(limit), sizes);
   return rerank(points, normalized.tokens, limit);
 }
 
@@ -43,9 +44,13 @@ export async function cachedSearchModels(
   runner: BackgroundRunner,
   query: string,
   limit: number,
+  sizes: SizeLimits = {},
 ): Promise<SearchHit[]> {
   const normalized = normalizeQuery(query).text.toLowerCase();
-  const key = new Request(`https://cache.invalid/search?${new URLSearchParams({ q: normalized, limit: String(limit) })}`);
+  const parameters = new URLSearchParams({ q: normalized, limit: String(limit) });
+  // The limits are part of the key: the same words with another limit have another answer.
+  for (const [name, value] of Object.entries(sizes)) if (value !== undefined) parameters.set(name, String(value));
+  const key = new Request(`https://cache.invalid/search?${parameters}`);
 
   try {
     const cached = await caches.default.match(key);
@@ -54,7 +59,7 @@ export async function cachedSearchModels(
     // Cache unavailable: continue without it.
   }
 
-  const hits = await searchModels(env, query, limit);
+  const hits = await searchModels(env, query, limit, sizes);
   try {
     const response = new Response(JSON.stringify(hits), {
       headers: { "content-type": "application/json", "cache-control": `public, max-age=${CACHE_TTL_SECONDS}` },

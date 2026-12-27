@@ -24,6 +24,9 @@ libraries (CC-BY-SA 4.0 with the design exception), so that one rule covers ever
 file of the service. Do not credit them to KiCad. Product names identify the parts
 only; they belong to their owners.
 
+The pictures of `public/previews/` are drawn from the models and follow the same license. The server says the author of each
+model in `origin.author`, so that a user credits the right one.
+
 ## The search index
 
 The catalog and the embeddings are derived from model names and footprint
@@ -33,6 +36,6 @@ attribution when publishing the catalog.
 ## This repository's code
 
 No license is chosen yet: add one (for example MIT or Apache-2.0) before
-publishing. The models themselves are never committed (`public/models/` is git-ignored).
+publishing. The STEP files of `public/models/` are committed with it and keep their own license, described above.
 
 This page is an engineering summary, not legal advice; read the upstream license text.

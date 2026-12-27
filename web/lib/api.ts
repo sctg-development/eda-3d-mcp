@@ -3,7 +3,7 @@
  * published STEP files. All URLs are relative: the SPA is served by the same
  * Worker that hosts the API and the models.
  */
-import { encodeModelPath } from "../../src/shared/paths";
+import { encodeModelPath, previewPath } from "../../src/shared/paths";
 import type { SearchResult } from "../../src/shared/types";
 
 export type { SearchResult };
@@ -65,6 +65,11 @@ export async function fetchModelText(path: string, signal?: AbortSignal): Promis
   const response = await fetch(modelUrl(path), { signal });
   if (!response.ok) throw new Error(`Cannot download the model (HTTP ${response.status}).`);
   return response.text();
+}
+
+/** Relative URL of the picture of a model. */
+export function previewUrl(path: string): string {
+  return `/previews/${encodeModelPath(previewPath(path))}`;
 }
 
 /** Splits a catalog path into its library and file name, for display. */

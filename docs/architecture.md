@@ -93,7 +93,9 @@ HTTP 429 with `Retry-After`.
 
 | Decision | Why | Trade-off |
 | --- | --- | --- |
-| STEP files as Workers static assets, not R2 | Only 7258 files, all under 25 MiB, so the 20,000 files / 25 MiB limits hold; no extra service | A new model set means a new deploy; a growing library could hit the 20,000-file cap |
+| STEP files as Workers static assets, not R2 | About 14,700 files with the pictures and the lookup files, all under 25 MiB, so the 20,000 files / 25 MiB limits hold; no extra service | A new model set means a new deploy; a growing library could hit the 20,000-file cap |
+| Exact lookups in 128 small static files, not in Qdrant or KV | A footprint names its model: no embedding, no write quota, and the files are deployed with the models they describe | They must be built again with each new library |
+| Pictures and sizes made offline | The Worker has a few milliseconds of CPU; reading a STEP file can take seconds | More files to deploy |
 | Index footprint descriptions, not just file names | Names like `C_1206_3216Metric` carry little meaning for an embedding model | Needs a `kicad-footprints` clone at build time |
 | Lexical re-ranking after vector search | Embeddings are weak at distinguishing numbers (1206 vs 0805) | Small hand-tuned weight (`LEXICAL_WEIGHT`) |
 | Qdrant Cloud Inference | No embedding runtime in the Worker (10 ms CPU budget) | Inference tokens are metered; depends on the model catalog of the free tier |

@@ -7,6 +7,7 @@
  */
 import type { Env } from "./env";
 import { BackendWakingError } from "./shared/errors";
+import type { SizeLimits } from "./shared/types";
 
 /** A raw Qdrant search hit. */
 export interface QdrantPoint {
@@ -80,8 +81,16 @@ async function requestUnsuspend(env: Env): Promise<void> {
   }
 }
 
+/** Qdrant filter for the limits given, or undefined without any. Points without a size never match. */
+function sizeFilter({ maxLength, maxWidth, maxHeight }: SizeLimits): object | undefined {
+  const must = [["size.length", maxLength], ["size.width", maxWidth], ["size.height", maxHeight]]
+    .filter(([, limit]) => limit !== undefined)
+    .map(([key, limit]) => ({ key, range: { lte: limit } }));
+  return must.length > 0 ? { must } : undefined;
+}
+
 /** Runs one nearest-neighbour query; Qdrant embeds the text server-side. */
-async function queryPoints(env: Env, text: string, limit: number, timeoutMs?: number): Promise<QdrantPoint[]> {
+async function queryPoints(env: Env, text: string, limit: number, sizes: SizeLimits, timeoutMs?: number): Promise<QdrantPoint[]> {
   const collection = encodeURIComponent(env.QDRANT_COLLECTION);
   const response = await qdrantFetch(
     env,
@@ -89,6 +98,7 @@ async function queryPoints(env: Env, text: string, limit: number, timeoutMs?: nu
     {
       query: { text: `${env.EMBEDDING_QUERY_PREFIX ?? ""}${text}`, model: env.EMBEDDING_MODEL },
       limit,
+      filter: sizeFilter(sizes),
       with_payload: true,
     },
     timeoutMs,
@@ -107,11 +117,12 @@ async function queryPoints(env: Env, text: string, limit: number, timeoutMs?: nu
  * @param env Worker environment.
  * @param text Normalised query text.
  * @param limit Number of candidates to fetch.
+ * @param sizes Largest dimensions accepted.
  * @throws BackendWakingError when the cluster is still not serving after the polling window.
  */
-export async function searchPoints(env: Env, text: string, limit: number): Promise<QdrantPoint[]> {
+export async function searchPoints(env: Env, text: string, limit: number, sizes: SizeLimits = {}): Promise<QdrantPoint[]> {
   try {
-    return await queryPoints(env, text, limit);
+    return await queryPoints(env, text, limit, sizes);
   } catch (error) {
     if (!(error instanceof QdrantUnavailableError)) throw error;
     if (!canUnsuspend(env)) throw new BackendWakingError();
@@ -121,7 +132,7 @@ export async function searchPoints(env: Env, text: string, limit: number): Promi
   for (let attempt = 0; attempt < WAKE_POLL_ATTEMPTS; attempt++) {
     await sleep(WAKE_POLL_DELAY_MS);
     try {
-      return await queryPoints(env, text, limit, 5_000);
+      return await queryPoints(env, text, limit, sizes, 5_000);
     } catch (error) {
       if (!(error instanceof QdrantUnavailableError)) throw error;
     }

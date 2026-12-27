@@ -26,7 +26,7 @@ describe("parseFootprint", () => {
 
   it("falls back gracefully on a bare footprint", () => {
     const info = parseFootprint("(module Foo (layer F.Cu))", "fallback");
-    expect(info).toEqual({ name: "Foo", description: "", tags: [], modelPaths: [] });
+    expect(info).toEqual({ name: "Foo", description: "", tags: [], modelPaths: [], models: [] });
   });
 });
 

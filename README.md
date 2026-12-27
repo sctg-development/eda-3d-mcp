@@ -30,6 +30,7 @@ git clone --depth 1 https://gitlab.com/kicad/libraries/kicad-footprints.git ../k
 
 # 2. Build the site content and the search index
 npm run sync-models -- ../kicad-packages3D --clean
+npm run build-geometry                 # sizes and pictures; several minutes the first time
 npm run build-catalog -- --footprints ../kicad-footprints
 npm run index -- --limit 20            # smoke test, then run without --limit
 npm run index
@@ -60,7 +61,8 @@ claude mcp add --transport http kicad-3d https://<your-worker>.workers.dev/mcp
 | `npm test` | Unit tests (Vitest) |
 | `npm run typecheck` | Type-check the Worker, the scripts and the web app |
 | `npm run sync-models -- <dir>` | Copy STEP files into `public/models` |
-| `npm run build-catalog -- --footprints <dir>` | Build `data/catalog.json` |
+| `npm run build-geometry` | Measure the STEP files and draw their pictures (only those that changed) |
+| `npm run build-catalog -- --footprints <dir>` | Build `data/catalog.json` and the files of the exact lookups |
 | `npm run index` | Embed and upload the catalog to Qdrant |
 | `npm run eval` | Score the search on the labelled query set (see `docs/search-quality.md`) |
 
@@ -71,7 +73,7 @@ MCP/API reference, deployment, operations on free tiers, and licensing.
 
 ## License notes
 
-The 3D models are **not** part of this repository (they are copied at build time).
+The STEP files of `public/models/` do not follow the license of the code.
 They are licensed CC-BY-SA 4.0 with an exception for designs; see
 [`docs/licensing.md`](docs/licensing.md). Choose and add a license for the code
 of this repository before publishing it.

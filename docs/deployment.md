@@ -51,6 +51,9 @@
 Durable Objects and the rate-limit bindings are simulated locally. The search
 still talks to the real Qdrant cluster, so inference tokens are consumed.
 
+In this mode the Worker does not see the files of `public/`: `get_3d_model` and `match_footprints` find nothing, although the
+browser gets the same files. To try them, build first: `npm run build`, then `npm run preview`.
+
 ## Releasing a new library version
 
 Follow the "When to re-run" table in data-pipeline.md. Deploy last, so the Worker

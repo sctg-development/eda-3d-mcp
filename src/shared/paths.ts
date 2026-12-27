@@ -26,3 +26,8 @@ export function isValidModelPath(path: string): boolean {
 export function encodeModelPath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
 }
+
+/** Path of the pre-generated picture of a model, below `/previews/`: the model path with the extension `.webp`. */
+export function previewPath(modelPath: string): string {
+  return modelPath.replace(/\.step$/i, ".webp");
+}
