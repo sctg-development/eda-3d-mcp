@@ -128756,6 +128756,24 @@
   "footprints": []
  },
  {
+  "path": "SCTG_Custom.3dshapes/Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal.step",
+  "library": "SCTG_Custom",
+  "name": "Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal",
+  "sizeBytes": 334086,
+  "description": "Molex KK-254 header 22-05-7088, 8 pins, 2.54 mm pitch, right angle, horizontal, friction lock, through hole, housing and contacts drawn",
+  "tags": [
+   "connector",
+   "Molex",
+   "KK-254",
+   "header",
+   "right angle",
+   "horizontal",
+   "friction lock",
+   "22-05-7088"
+  ],
+  "footprints": []
+ },
+ {
   "path": "SCTG_Custom.3dshapes/USB_C_Receptacle_HRO_TYPE-C-31-M-12.step",
   "library": "SCTG_Custom",
   "name": "USB_C_Receptacle_HRO_TYPE-C-31-M-12",
