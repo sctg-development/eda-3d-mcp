@@ -58,6 +58,17 @@ Capacitor SMD. C 1206 3216 Metric. capacitor. imperial 1206 metric 3216. <footpr
 The same expansion rules are applied to queries (`normalizeQuery`); they live in
 one module so that both sides can never diverge.
 
+## All steps at once
+
+`npm run full-deploy` runs steps 2 and 3 (with `--recreate`), then deploys.
+
+- It reads the footprints from the default macOS install of KiCad. On another
+  system, run the steps one by one with your own `--footprints` path: without it,
+  the catalog loses the KiCad descriptions and the index is built from names only.
+- `--recreate` removes points left by an older id scheme, which would show up as
+  duplicate results. The price: search is down or incomplete until indexing ends,
+  and every document is embedded again.
+
 ## Measuring the result
 
 `npm run eval` scores the index on the labelled query set; see

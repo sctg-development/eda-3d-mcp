@@ -17,6 +17,7 @@
     "sync-models": "tsx scripts/sync-models.ts",
     "build-catalog": "tsx scripts/build-catalog.ts",
     "index": "tsx scripts/index-qdrant.ts",
+    "full-deploy": "tsx scripts/build-catalog.ts --footprints /Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints && tsx scripts/index-qdrant.ts --recreate && npm run deploy",
     "eval": "tsx scripts/eval-search.ts",
     "step-survey": "tsx scripts/step-survey.ts"
   },
