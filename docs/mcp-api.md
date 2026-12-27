@@ -6,7 +6,8 @@ Base URL: the Worker origin, for example `https://eda-3d-mcp.<subdomain>.workers
 
 ### `GET /api/search?q=<text>&limit=<1..20>`
 
-`q` is required (max 200 characters); `limit` defaults to 8.
+`q` is required (max 200 characters); `limit` defaults to 8. `maxLength`, `maxWidth` and `maxHeight` are optional
+limits in millimetres: a model whose size is unknown never passes them.
 
 ```json
 {
@@ -19,11 +20,22 @@ Base URL: the Worker origin, for example `https://eda-3d-mcp.<subdomain>.workers
     "description": "Capacitor SMD 1206 (3216 Metric) ...",
     "tags": ["capacitor"],
     "sizeBytes": 20480,
+    "size": {"length": 3.2, "width": 1.6, "height": 1.25, "bottom": 0, "originOffset": [0, 0]},
+    "origin": {"author": "kicad", "license": "CC-BY-SA-4.0 with the KiCad library exception"},
     "score": 0.93,
-    "url": "https://.../models/Capacitor_SMD.3dshapes/C_1206_3216Metric.step"
+    "url": "https://.../models/Capacitor_SMD.3dshapes/C_1206_3216Metric.step",
+    "previewUrl": "https://.../previews/Capacitor_SMD.3dshapes/C_1206_3216Metric.webp"
   }]
 }
 ```
+
+`size` is in millimetres. `length` is the longest horizontal side; `height` is the highest point above the board and
+`bottom` the lowest one, negative when legs go through. `originOffset` is the position of the origin of the file
+from the middle of the outside box: `[0, 0]` for a centred part, something else when the origin is on pin 1.
+`incomplete` appears when some faces could not be measured.
+
+`origin.author` is `kicad` or `sctg`. `fidelity` (`detailed`, `simplified`, `envelope`) and `source` are given for our own
+models, when they are known. `size`, `origin` and `previewUrl` are missing until the index is built again.
 
 `score` is the vector similarity plus a lexical boost of up to 0.25; it is only
 meaningful for ordering results of one query.
@@ -36,6 +48,10 @@ backend does not answer (suspended cluster); `500` otherwise. Bodies are
 
 Static download (served by Cloudflare, not counted as Worker invocation).
 CORS is open; `Content-Disposition: attachment`.
+
+### `GET /previews/<Library>.3dshapes/<File>.webp`
+
+Static picture of a model, 240 x 180 pixels, drawn offline. No Worker invocation.
 
 ### `GET /api/health`
 
@@ -85,6 +101,7 @@ Sessions are deleted after `MCP_SESSION_TTL_MINUTES` of inactivity (default
 | --- | --- | --- |
 | `query` | string | Required, max 200 characters. English or French. |
 | `limit` | integer | 1..20, default 5. |
+| `max_length`, `max_width`, `max_height` | number | Optional limits in millimetres. |
 
 Returns a numbered text list plus `structuredContent.results` (same objects as
 the REST API; only for clients that negotiated 2025-06-18 or later). **The
@@ -95,10 +112,34 @@ numbering is remembered by the session** so that `manage_shortlist` can refer to
 | Argument | Type | Notes |
 | --- | --- | --- |
 | `path` | string | `<Library>.3dshapes/<File>.step`, as returned by the search. |
+| `picture` | boolean | Default true: joins a small WebP picture to the answer. |
 
-Returns the download URL and a `curl` command. The size can be reported as
-"unknown" depending on the runtime; search results carry it. Invalid or
+Returns the dimensions, the origin, the download URL and a `curl` command. Invalid or
 traversal-looking paths are rejected before any lookup.
+
+### Tool `match_footprints`
+
+Finds the exact models of one footprint or of a whole board. It reads small static files and needs no embedding.
+
+| Argument | Type | Notes |
+| --- | --- | --- |
+| `footprints` | string[] | 1..200 names as in a `.kicad_pcb` file, `Library:Name` or `Name`. Repeated names are answered once. |
+| `suggest` | boolean | Default true: near models for the first 10 footprints without an exact one. |
+| `add_to_shortlist` | boolean | Default false: keeps the models found, for `download_script`. |
+
+| Status | Meaning |
+| --- | --- |
+| `found` | The model exists. Its shift, rotation and scale in the footprint are given when they are not neutral. |
+| `missing_model` | KiCad knows the footprint and names a model that nobody drew: about half of the footprints of KiCad 10. |
+| `no_model` | The footprint has none on purpose, such as a mounting hole. |
+| `unknown` | Not a footprint of the KiCad libraries. |
+
+A name that exists in several libraries follows the library asked for. When this library is not one of them, the
+first one is used and named in the answer: people copy KiCad footprints into the library of their project.
+
+**Suggestions** come from the vector search, then `src/shared/similarity.ts` compares the number of contacts, the pitch, the
+body and the orientation written in both names. What differs is listed in `differences`. An empty list is not a proof: a name does
+not say everything, so compare the dimensions with the data sheet.
 
 ### Tool `manage_shortlist`
 

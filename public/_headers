@@ -5,3 +5,11 @@
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=86400
   Content-Disposition: attachment
+
+/previews/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/library/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600

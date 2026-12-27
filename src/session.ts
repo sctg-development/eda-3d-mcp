@@ -18,7 +18,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { readInt, type Env } from "./env";
 import { handleMcpMessage, type JsonRpcResponse, type McpDeps } from "./mcp";
-import { lookupModel, modelUrl } from "./models";
+import { lookupModelRecord, matchFootprints } from "./library";
+import { assetReader, lookupModel, modelUrl, previewUrl, readPreview } from "./models";
 import { cachedSearchModels } from "./search";
 import { createSessionState, type SessionState } from "./shared/session-state";
 import { TokenBucket } from "./shared/token-bucket";
@@ -161,10 +162,14 @@ export class McpSession extends DurableObject<Env> {
       Date.now(),
     ));
     return {
-      searchModels: (query, limit) =>
-        cachedSearchModels(this.env, { waitUntil: (promise) => this.ctx.waitUntil(promise) }, query, limit),
+      searchModels: (query, limit, sizes) =>
+        cachedSearchModels(this.env, { waitUntil: (promise) => this.ctx.waitUntil(promise) }, query, limit, sizes),
+      getModelRecord: (path) => lookupModelRecord(assetReader(this.env), path),
+      matchFootprints: (ids) => matchFootprints(assetReader(this.env), ids),
+      readPreview: (path) => readPreview(this.env, path),
       getModelInfo: (path) => lookupModel(this.env, path),
       buildModelUrl: (path) => modelUrl(baseUrl, path),
+      buildPreviewUrl: (path) => previewUrl(baseUrl, path),
       checkToolBudget: () => bucket.take(Date.now()),
     };
   }

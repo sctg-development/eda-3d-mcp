@@ -10,7 +10,20 @@ the static-asset hard limit) and about more than 20,000 files (the Free-plan cap
 `--clean` first removes the previously copied library folders, except
 `SCTG_Custom.3dshapes`: our own models exist nowhere else.
 
-## 2. `npm run build-catalog -- --footprints <kicad-footprints>`
+## 2. `npm run build-geometry`
+
+Reads every STEP file with the engine of the viewer. Writes its outside box in `data/model-geometry.json` and its
+picture in `public/previews/`. Everything heavy happens here, so the Worker never reads a STEP file.
+
+- A file is read again only when its content changed (`--force` for all of them). The first run takes several minutes, the
+  next ones a few seconds. `--jobs N` sets the number of processes.
+- The pictures are drawn without a graphics card, by `scripts/lib/render.ts`: the same file always gives the same bytes.
+- They are lossless WebP. Mean size measured on 147 pictures: 1.6 KB, against 2.0 KB for PNG, 1.7 KB for AVIF (quality 60) and
+  1.9 KB for lossy WebP (quality 80): flat colours and sharp edges suit the lossless mode. MCP clients read WebP, not always AVIF.
+- The box comes from the triangles: a curved side may be a few micrometres short.
+- One picture per model brings the deployment close to 15,000 files; the Free plan accepts 20,000.
+
+## 3. `npm run build-catalog -- --footprints <kicad-footprints>`
 
 Produces `data/catalog.json` (array of `CatalogEntry`, see `src/shared/types.ts`).
 
@@ -24,6 +37,10 @@ descriptions are joined with ` | ` (capped at 400 characters) and tags are merge
 Our own models have no KiCad footprint. Their description, tags and matching
 footprint names are written by hand in `data/custom-models.json`.
 
+It also writes `public/library/`: the footprints and the models, spread over 2 x 64 small files that the Worker reads for its exact
+lookups (`src/shared/shards.ts`). A footprint whose model does not exist is kept, with a null path. One of our models may
+fill this gap: name the footprint in its entry, only when it fits without any shift or rotation.
+
 Models without any footprint keep an empty description and are indexed by name
 only; the script prints how many.
 
@@ -32,10 +49,12 @@ only; the script prints how many.
 1. Copy the STEP file to `public/models/SCTG_Custom.3dshapes/`. Its origin must be the
    origin of the footprint, with z = 0 on the board surface.
 2. Name it after the part. Add `_Envelope` when it only shows the outside volume.
-3. Add its entry to `data/custom-models.json`, and say there what is not exact.
-4. Run steps 2 and 3 of this page, then `npm run deploy`.
+3. Add its entry to `data/custom-models.json`, and say there what is not exact. `source` says what it was drawn from, and `fidelity` is
+   `detailed`, `simplified` or `envelope`; leave out what you do not know. Without an entry, step 3 stops: `data/catalog.json` is
+   written again each time, so a description typed there would be lost.
+4. Run steps 2, 3 and 4 of this page, then `npm run deploy`.
 
-## 3. `npm run index`
+## 4. `npm run index`
 
 Builds one document per entry with `buildDocumentText` and upserts it into
 Qdrant with `vector: {text, model}`, which makes the cluster embed it.
@@ -43,6 +62,7 @@ Qdrant with `vector: {text, model}`, which makes the cluster embed it.
 - The collection is created on first run (`EMBEDDING_DIMENSIONS`, cosine distance).
 - Point ids are UUIDs derived from the model path: re-running is idempotent.
 - Batches of 48 documents, with exponential backoff on 429 and 5xx.
+- The sizes are declared as numeric fields, for the size limits of the search.
 - `--dry-run` prints sample documents without network access; `--limit N` indexes
   a subset; `--recreate` drops and rebuilds the collection (needed when the
   embedding model or its dimensions change).
@@ -60,7 +80,7 @@ one module so that both sides can never diverge.
 
 ## All steps at once
 
-`npm run full-deploy` runs steps 2 and 3 (with `--recreate`), then deploys.
+`npm run full-deploy` runs steps 2 to 4 (with `--recreate`), then deploys.
 
 - It reads the footprints from the default macOS install of KiCad. On another
   system, run the steps one by one with your own `--footprints` path: without it,
@@ -85,7 +105,7 @@ the Worker queries with.
 
 | Change | Action |
 | --- | --- |
-| New KiCad library release | `sync-models --clean`, `build-catalog`, `index`, `deploy` |
-| New model of our own | `build-catalog`, `index`, `deploy` |
+| New KiCad library release | `sync-models --clean`, `build-geometry`, `build-catalog`, `index`, `deploy` |
+| New model of our own | `build-geometry`, `build-catalog`, `index`, `deploy` |
 | Edit of `src/shared/text.ts` expansion rules | `index` (and `--recreate` if the model changed) |
 | Different embedding model | Update `wrangler.jsonc`, then `index --recreate`, then `deploy` |

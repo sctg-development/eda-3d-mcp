@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { handleMcpMessage, type McpDeps } from "../src/mcp";
+import type { FootprintMatch } from "../src/library";
+import type { ModelRecord } from "../src/shared/types";
 import { BackendWakingError } from "../src/shared/errors";
 import { createSessionState, MAX_SHORTLIST_ITEMS, type SessionState } from "../src/shared/session-state";
 
@@ -14,12 +16,42 @@ const HIT = {
 };
 const HIT2 = { ...HIT, path: "Capacitor_SMD.3dshapes/C_0805_2012Metric.step", name: "C_0805_2012Metric", sizeBytes: 10240 };
 
+const SIZE = { length: 3.2, width: 1.6, height: 1.25, bottom: 0, originOffset: [0, 0] as [number, number] };
+const RECORD: ModelRecord = {
+  path: HIT.path,
+  sizeBytes: 20480,
+  description: HIT.description,
+  size: SIZE,
+  origin: { author: "sctg", license: "CC-BY-SA-4.0", fidelity: "detailed", source: "data sheet" },
+};
+const MATCHES: Record<string, FootprintMatch> = {
+  "Capacitor_SMD:C_1206_3216Metric": {
+    footprint: "Capacitor_SMD:C_1206_3216Metric",
+    status: "found",
+    record: { library: "Capacitor_SMD", name: "C_1206_3216Metric", models: [{ path: HIT.path, rotate: [0, 0, 90] }] },
+  },
+  "Relay:Lost": {
+    footprint: "Relay:Lost",
+    status: "missing_model",
+    record: { library: "Relay", name: "Lost", models: [{ path: null, reference: "Relay.3dshapes/Lost.step" }] },
+  },
+  "TestPoint:Pad": {
+    footprint: "TestPoint:Pad",
+    status: "no_model",
+    record: { library: "TestPoint", name: "Pad", models: [] },
+  },
+};
+
 function makeDeps(overrides: Partial<McpDeps> = {}): McpDeps {
   const known = new Map([[HIT.path, 20480], [HIT2.path, 10240]]);
   return {
     searchModels: async () => [HIT, HIT2],
     getModelInfo: async (path) => (known.has(path) ? { sizeBytes: known.get(path) ?? null } : null),
+    getModelRecord: async (path) => (path === HIT.path ? RECORD : null),
+    matchFootprints: async (ids) => ids.map((footprint) => MATCHES[footprint] ?? { footprint, status: "unknown" }),
+    readPreview: async () => "UE5H",
     buildModelUrl: (path) => `https://example.test/models/${path}`,
+    buildPreviewUrl: (path) => `https://example.test/previews/${path}.webp`,
     checkToolBudget: () => ({ allowed: true }),
     ...overrides,
   };
@@ -68,10 +100,10 @@ describe("session handshake", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/initialized" }, makeDeps(), newState())).toBeNull();
   });
 
-  it("lists the three tools", async () => {
+  it("lists the tools", async () => {
     const response = await handleMcpMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" }, makeDeps(), newState());
     const names = (response?.result as { tools: { name: string }[] }).tools.map((tool) => tool.name);
-    expect(names).toEqual(["search_3d_models", "get_3d_model", "manage_shortlist"]);
+    expect(names).toEqual(["search_3d_models", "get_3d_model", "match_footprints", "manage_shortlist"]);
   });
 
   it("returns JSON-RPC errors for unknown methods and tools", async () => {
@@ -227,5 +259,92 @@ describe("per-session rate budget", () => {
     await handleMcpMessage({ jsonrpc: "2.0", id: 5, method: "tools/list" }, deps, newState());
     await handleMcpMessage({ jsonrpc: "2.0", id: 6, method: "ping" }, deps, newState());
     expect(calls).toBe(1);
+  });
+});
+
+describe("dimensions, origin and picture", () => {
+  it("passes the size limits to the search and shows the dimensions", async () => {
+    const asked: unknown[] = [];
+    const deps = makeDeps({ searchModels: async (...parameters) => { asked.push(parameters); return [{ ...HIT, size: SIZE }]; } });
+    const response = await handleMcpMessage(call("search_3d_models", { query: "capacitor", max_height: 1.5 }), deps, newState());
+    expect(asked).toEqual([["capacitor", 5, { maxHeight: 1.5 }]]);
+    expect(textOf(response)).toContain("3.2 x 1.6 mm, 1.25 mm high");
+  });
+
+  it.each([0, -1, "2", Number.NaN])("refuses the limit %s", async (max_height) => {
+    const response = await handleMcpMessage(call("search_3d_models", { query: "x", max_height }), makeDeps(), newState());
+    expect((response?.result as { isError: boolean }).isError).toBe(true);
+  });
+
+  it("joins the picture and names the author", async () => {
+    const response = await handleMcpMessage(call("get_3d_model", { path: HIT.path }), makeDeps(), newState());
+    const content = (response?.result as { content: { type: string; data?: string }[] }).content;
+    expect(content[1]).toEqual({ type: "image", data: "UE5H", mimeType: "image/webp" });
+    expect(textOf(response)).toContain("SCTG Development");
+    expect(textOf(response)).toContain("detailed");
+  });
+
+  it("leaves the picture out on request, and works for a model without record", async () => {
+    const response = await handleMcpMessage(call("get_3d_model", { path: HIT2.path, picture: false }), makeDeps(), newState());
+    expect((response?.result as { content: unknown[] }).content).toHaveLength(1);
+    expect(textOf(response)).toContain("Download: ");
+  });
+
+  it("quotes the file name in the shell command", async () => {
+    const path = "A.3dshapes/a;reboot.step";
+    const deps = makeDeps({ getModelInfo: async () => ({ sizeBytes: 1 }) });
+    expect(textOf(await handleMcpMessage(call("get_3d_model", { path }), deps, newState()))).toContain("-o 'a;reboot.step'");
+  });
+});
+
+describe("match_footprints", () => {
+  const board = ["Capacitor_SMD:C_1206_3216Metric", "Capacitor_SMD:C_1206_3216Metric", "Relay:Lost", "TestPoint:Pad", "Mine:Part"];
+
+  it("sorts the footprints of a board and suggests only where a model is missing", async () => {
+    const asked: string[] = [];
+    const deps = makeDeps({ searchModels: async (query) => { asked.push(query); return [HIT2]; } });
+    const state = newState();
+    state.protocolVersion = "2025-06-18";
+    const response = await handleMcpMessage(call("match_footprints", { footprints: board }), deps, state);
+    const { results } = (response?.result as { structuredContent: { results: { status: string; suggestions?: unknown[] }[] } }).structuredContent;
+    expect(results.map((r) => r.status)).toEqual(["found", "missing_model", "no_model", "unknown"]);
+    expect(results.map((r) => r.suggestions?.length ?? 0)).toEqual([0, 1, 0, 1]);
+    expect(asked).toEqual(["Relay Lost", "Mine Part"]);
+    expect(textOf(response)).toContain("rotate 0 0 90 deg");
+    expect(textOf(response)).toContain("guesses");
+  });
+
+  it("still gives the exact models when the search is asleep", async () => {
+    const deps = makeDeps({ searchModels: async () => { throw new BackendWakingError(); } });
+    const response = await handleMcpMessage(call("match_footprints", { footprints: board }), deps, newState());
+    expect((response?.result as { isError?: boolean }).isError).toBeUndefined();
+    expect(textOf(response)).toContain(HIT.path);
+    expect(textOf(response)).toContain("the search did not answer");
+  });
+
+  it("asks for at most ten suggestions and says so", async () => {
+    let searches = 0;
+    const deps = makeDeps({ searchModels: async () => { searches++; return []; } });
+    const footprints = Array.from({ length: 30 }, (_, i) => `Mine:Part${i}`);
+    const response = await handleMcpMessage(call("match_footprints", { footprints }), deps, newState());
+    expect(searches).toBe(10);
+    expect(textOf(response)).toContain("first 10 of 30");
+  });
+
+  it("keeps the models found in the shortlist, once and within its limit", async () => {
+    const state = newState();
+    const ask = () => handleMcpMessage(call("match_footprints", { footprints: board, suggest: false, add_to_shortlist: true }), makeDeps(), state);
+    await ask();
+    await ask();
+    expect(state.shortlist.map((item) => item.path)).toEqual([HIT.path]);
+
+    state.shortlist = Array.from({ length: MAX_SHORTLIST_ITEMS }, (_, i) => ({ path: `L.3dshapes/${i}.step`, sizeBytes: 1, addedAt: 0 }));
+    expect(textOf(await ask())).toContain("did not fit");
+    expect(state.shortlist).toHaveLength(MAX_SHORTLIST_ITEMS);
+  });
+
+  it.each([[undefined], [[]], [[""]], [[1]], [Array(201).fill("a")]])("refuses a bad list", async (footprints) => {
+    const response = await handleMcpMessage(call("match_footprints", { footprints }), makeDeps(), newState());
+    expect((response?.result as { isError: boolean }).isError).toBe(true);
   });
 });

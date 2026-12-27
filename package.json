@@ -1,6 +1,6 @@
 {
   "name": "eda-3d-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Semantic search and delivery of the KiCad 3D model library (STEP), with an MCP endpoint, on Cloudflare Workers + Qdrant Cloud free tiers.",
@@ -16,8 +16,9 @@
     "test": "vitest run",
     "sync-models": "tsx scripts/sync-models.ts",
     "build-catalog": "tsx scripts/build-catalog.ts",
+    "build-geometry": "tsx scripts/build-geometry.ts",
     "index": "tsx scripts/index-qdrant.ts",
-    "full-deploy": "tsx scripts/build-catalog.ts --footprints /Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints && tsx scripts/index-qdrant.ts --recreate && npm run deploy",
+    "full-deploy": "tsx scripts/build-geometry.ts && tsx scripts/build-catalog.ts --footprints /Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints && tsx scripts/index-qdrant.ts --recreate && npm run deploy",
     "eval": "tsx scripts/eval-search.ts",
     "step-survey": "tsx scripts/step-survey.ts"
   },
@@ -30,6 +31,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "sharp": "^0.35.5",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.19.0",
     "typescript": "^7.1.2",

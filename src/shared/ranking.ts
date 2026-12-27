@@ -5,7 +5,7 @@
  * so the lexical re-ranking cannot be duplicated in the script. This module is
  * free of Workers and Node APIs for that reason.
  */
-import type { SearchHit } from "./types";
+import type { ModelOrigin, ModelSize, SearchHit } from "./types";
 import { lexicalScore, matchTokens } from "./text";
 
 /** How much the lexical match can add to a cosine similarity that lives in [0, 1]. */
@@ -47,6 +47,9 @@ export function toHit(point: RawPoint): SearchHit | null {
     description: typeof p.description === "string" ? p.description : "",
     tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === "string") : [],
     sizeBytes: typeof p.sizeBytes === "number" ? p.sizeBytes : null,
+    // Written by our own indexing script: checking that they are objects is enough.
+    ...(typeof p.size === "object" && p.size !== null ? { size: p.size as ModelSize } : {}),
+    ...(typeof p.origin === "object" && p.origin !== null ? { origin: p.origin as ModelOrigin } : {}),
     score: point.score,
   };
 }
