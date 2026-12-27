@@ -18,7 +18,8 @@ unmodified, which implies:
 
 `public/models/SCTG_Custom.3dshapes/` holds models that KiCad does not provide.
 They are drawn by SCTG Development from the manufacturers' dimensions, not copied
-from the manufacturers' files, and are shared under the same terms as the KiCad
+from the manufacturers' files. One was drawn starting from a generic example of the
+TraceParts catalogue: `Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal`. They are shared under the same terms as the KiCad
 libraries (CC-BY-SA 4.0 with the design exception), so that one rule covers every
 file of the service. Do not credit them to KiCad. Product names identify the parts
 only; they belong to their owners.

@@ -23,5 +23,10 @@
   "description": "Molex KK-254 header 22-05-7088, 8 pins, right angle, horizontal, ENVELOPE ONLY: outside volume, the shape of the housing is not drawn",
   "tags": ["connector", "Molex", "KK-254", "header", "right angle", "horizontal", "22-05-7088", "envelope"],
   "footprints": []
+ },
+ "SCTG_Custom.3dshapes/Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal.step": {
+  "description": "Molex KK-254 header 22-05-7088, 8 pins, 2.54 mm pitch, right angle, horizontal, friction lock, through hole, housing and contacts drawn",
+  "tags": ["connector", "Molex", "KK-254", "header", "right angle", "horizontal", "friction lock", "22-05-7088"],
+  "footprints": []
  }
 }
