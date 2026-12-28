@@ -56,7 +56,7 @@ only; the script prints how many.
 
 ### Drawing a model from a data sheet
 
-`scripts/draw-custom-models.py` draws eight of our models with FreeCAD (tested with version 26, not an npm dependency). Its first
+`scripts/draw-custom-models.py` draws nine of our models with FreeCAD (tested with version 26, not an npm dependency). Its first
 lines give the command. Do not correct these STEP files by hand: change the script and run it again.
 
 - One function per part. Each number says where it comes from: the data sheet (`sheet`), a measure on its drawing (`scaled`) or a
@@ -64,6 +64,10 @@ lines give the command. Do not correct these STEP files by hand: change the scri
 - Look at the side from which the maker draws the legs, and at the direction of each pitch. Put the model on its footprint in KiCad
   and look from below: every leg must be in its hole. A drawing that is only read, and not tried, hides an exchange of two axes.
 - Long legs are cut at 3 mm under the surface of the board, as after soldering.
+- A module that stands on spacers has its origin in the middle of its mounting holes, on the back of its own board. Its description
+  says so, because the user must raise it by the height of the spacers.
+- Printed texts are flat faces without thickness: as solids they would make most of the file.
+- A 3D model published by the maker may be measured, never copied: its licence is not ours.
 - The data sheets and the photos belong to their makers: give their reference, do not add them to this repository.
 
 ## 4. `npm run index`

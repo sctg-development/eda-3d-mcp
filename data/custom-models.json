@@ -96,5 +96,12 @@
   "footprints": ["SW_Push_1P1T_XKB_TS-1187A"],
   "source": "drawn from the dimensions of the data sheet, details from photos of the part: XKB drawing TS-1187A rev. A0",
   "fidelity": "detailed"
+ },
+ "SCTG_Custom.3dshapes/LCD_Waveshare_1.54inch_240x240_SKU18079.step": {
+  "description": "Waveshare 1.54inch LCD Module (SKU 18079), IPS colour display 240x240, ST7789, SPI, 8-pin PH 2.0 mm connector on the back, board 50 x 35 mm, four 3 mm holes at 44 x 29 mm. Origin in the middle of the holes, on the back of its board: raise it by the height of the spacers. The connector goes 5 mm below. Spacers, screws, cable, tracks and logo not drawn",
+  "tags": ["display", "LCD", "TFT", "IPS", "screen", "module", "1.54 inch", "240x240", "SPI", "ST7789", "Waveshare", "18079"],
+  "footprints": [],
+  "source": "drawn from the 2D drawing of the maker, details measured on its 3D model and on photos",
+  "fidelity": "detailed"
  }
 }

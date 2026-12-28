@@ -21,6 +21,7 @@ import sys
 
 import FreeCAD
 import FreeCADGui
+import matplotlib
 import Part
 from FreeCAD import Vector
 
@@ -42,6 +43,11 @@ BLACK, DARK, WHITE = (0.10, 0.10, 0.11), (0.05, 0.05, 0.05), (0.90, 0.90, 0.87)
 TIN, NICKEL, BRASS = (0.80, 0.80, 0.78), (0.72, 0.72, 0.70), (0.83, 0.68, 0.36)
 COPPER, EPOXY_RED, FUSE_BROWN = (0.80, 0.42, 0.24), (0.52, 0.10, 0.09), (0.42, 0.17, 0.15)
 FERRITE = (0.23, 0.23, 0.25)
+BOARD_BLUE, SILK, IVORY, GOLD = (0.03, 0.19, 0.55), (0.95, 0.95, 0.95), (0.91, 0.88, 0.78), (0.80, 0.58, 0.20)
+GLASS, SCREEN, TAN = (0.06, 0.06, 0.07), (0.015, 0.015, 0.03), (0.66, 0.50, 0.36)
+
+# A font that comes with FreeCAD (free licence), so that the script draws the same letters on any computer.
+FONT = os.path.join(matplotlib.get_data_path(), "fonts", "ttf", "DejaVuSans-Bold.ttf")
 
 
 # ---- small tools ---------------------------------------------------------------------------------------------------------------
@@ -90,7 +96,27 @@ def leg(x, y, wide, deep, top, bottom, point=0.4):
 def union(shapes):
     """One solid out of several that touch or overlap, without the seams between them."""
     first, *others = shapes
-    return first.multiFuse(others).removeSplitter() if others else first
+    return first.fuse(others).removeSplitter() if others else first
+
+
+def printed(text, height, length=None):
+    """A text printed on a board: flat faces at z = 0, the first letter at the origin, `height` being the one of the capitals.
+
+    With `length`, the text is squeezed or stretched to it, because our font is wider than the one of the makers. The letters have no
+    thickness: as solids, they would make most of the file.
+    """
+    faces = []
+    for wires in Part.makeWireString(text, FONT, height / 0.729, 0):        # a capital of DejaVu is 0.729 of the size of the font
+        if wires:                                                           # a space has no outline
+            faces.append(Part.makeFace(wires, "Part::FaceMakerBullseye"))   # this maker keeps the holes of letters such as "o"
+    shape = Part.makeCompound(faces)
+    bounds = shape.BoundBox
+    shape.translate(Vector(-bounds.XMin, 0, 0))
+    if length:
+        matrix = FreeCAD.Matrix()
+        matrix.scale(length / bounds.XLength, 1, 1)
+        shape = shape.transformGeometry(matrix)
+    return shape
 
 
 # ---- models --------------------------------------------------------------------------------------------------------------------
@@ -324,7 +350,97 @@ def xkb_button():
     return parts
 
 
+def waveshare_display():
+    """Waveshare 1.54inch LCD Module, SKU 18079, 240 x 240, ST7789. Origin: middle of the four holes, on the BACK of its board.
+
+    This is a module on spacers and not a part soldered on the board: raise the model by the height of the spacers in KiCad. The screen
+    looks up, the plug is under the module, on the +x side. The spacers and the screws of the photos are not in the parcel, so not here.
+    "sheet" is the 2D drawing of the maker, and "maker" a measure on its 3D model, which was not copied. Numbers count from the lower
+    left corner of the board; everything is moved to the origin at the end.
+    """
+    wide, high, board = 50.0, 35.0, 1.6                                     # sheet
+    holes = [(x, y) for x in (3, 47) for y in (3, 32)]                      # sheet: 44 x 29, 3.0 across
+    pins = [(2.6, 17.5 + (3.5 - i) * 2.54) for i in range(8)]               # sheet: pitch; maker: x, hole of 0.88. VCC is the upper one
+    parts = []
+
+    pcb = box(0, wide, 0, high, 0, board)
+    pcb = pcb.makeFillet(2.5, edges_along(pcb, Vector(0, 0, 1)))            # sheet
+    rings = []
+    for places, hole, ring in ((holes, 1.5, 2.05), (pins, 0.44, 0.92)):     # photo: the width of the rings
+        for x, y in places:
+            pcb = pcb.cut(cylinder(x, y, -1, 3, hole + 0.03))
+            tube = union([cylinder(x, y, -0.03, board + 0.03, hole + 0.03), cylinder(x, y, -0.03, 0, ring),
+                          cylinder(x, y, board, board + 0.03, ring)])
+            rings.append(tube.cut(cylinder(x, y, -1, 3, hole)))
+    parts += [("board", pcb, BOARD_BLUE), *((f"ring_{i + 1}", ring, TIN) for i, ring in enumerate(rings))]
+
+    # Sheet: 31.52 x 33.72 outside, 3.70 from the back of the board to the front of the screen, active area of 27.72.
+    x0, x1, y0, y1 = 8.18, 41.90, 1.74, 33.26                               # maker: position on the board
+    back, front = 2.2, 3.7                                                  # sheet: a gap of 0.6 is left under the screen
+    parts.append(("backlight", box(x0, x1, y0, y1, back, 3.5), WHITE))
+    parts.append(("glass", box(11.3, 41.7, 2.2, 32.8, 3.5, 3.65), GLASS))   # photo: black almost to the edge
+    parts.append(("active_area", box(12.73, 40.45, 3.64, 31.36, 3.65, front), SCREEN))
+    # Photo: a black tape covers the connections of the glass, with the shape of the controller under it.
+    tape = union([box(8.4, 11.3, 2.2, 32.8, 3.5, 3.6), box(7.7, 9.0, 7.4, 28.5, 3.5, 3.6), box(7.7, 7.8, 7.4, 28.5, 2.6, 3.6),
+                  box(9.5, 10.5, 10.2, 25.6, 3.6, front)])
+    parts.append(("tape", tape, BLACK))
+    # The flexible circuit goes round the edge of the screen and is soldered under it.
+    flex = union([box(7.35, 22.5, 11.8, 23.2, board, board + 0.15), box(7.2, 7.35, 11.8, 23.2, board, 2.6), box(7.2, x0, 11.8, 23.2, 2.45, 2.6)])
+    parts.append(("flex", flex, GOLD))
+    # Not visible on any photo: something holds the screen above the board, drawn here as a sheet of adhesive foam.
+    parts.append(("adhesive", box(23.5, 41.0, 3, 32, board, back), DARK))
+
+    # The plug is a side entry connector of 8 ways with a pitch of 2.0 (sheet), PH series, 5.0 high (maker).
+    c0, c1, d0, d1, deep = 43.5, 49.62, 7.4, 27.6, -5.0                     # maker
+    housing = box(c0, c1, d0, d1, deep, 0).cut(box(c0 + 0.9, 60, d0 + 0.8, d1 - 0.8, deep + 0.6, -0.6))
+    for y in (d0, d1 - 0.7):
+        housing = housing.fuse(box(42.2, c0 + 0.1, y, y + 0.7, deep, 0))
+    for y in (9.3, 25.1):                                                   # photo: two windows for the lock of the cable
+        housing = housing.cut(box(45.5, 48.6, y, y + 1.1, deep - 1, deep + 0.6))
+    parts.append(("plug", housing.removeSplitter(), IVORY))
+    for i in range(8):
+        y = 17.5 + (3.5 - i) * 2.0
+        contact = union([box(41.0, 43.7, y - 0.25, y + 0.25, -0.4, 0), box(43.2, 43.7, y - 0.25, y + 0.25, -3.15, 0),
+                         box(43.2, 48.5, y - 0.25, y + 0.25, -3.15, -2.65)])
+        parts.append((f"contact_{i + 1}", contact, TIN))
+    parts += [(f"plug_foot_{i + 1}", box(45.3, 48.7, y - 0.25, y + 0.25, -0.3, 0), TIN) for i, y in enumerate((d0 - 0.2, d1 + 0.2))]
+
+    # Small parts on the back. Position: maker, size: usual one of the 0603 and SOT-23 packages.
+    for name, x, body, thick in (("R1", 31.79, BLACK, 0.45), ("R2", 28.49, BLACK, 0.45), ("R3", 19.49, BLACK, 0.45), ("C1", 15.5, TAN, 0.8)):
+        parts.append((name, box(x - 0.4, x + 0.4, 5.47, 6.47, -thick, 0), body))
+        parts += [(f"{name}_end_{i + 1}", box(x - 0.4, x + 0.4, y, y + 0.3, -thick, 0), TIN) for i, y in enumerate((5.17, 6.47))]
+    parts.append(("Q1", box(22.6, 25.5, 5.5, 6.8, -1.1, -0.1), BLACK))
+    legs = ((24.05, 6.8, 7.4), (23.1, 4.9, 5.5), (25.0, 4.9, 5.5))          # photo: the single leg is towards the upper edge
+    parts += [(f"Q1_leg_{i + 1}", box(x - 0.2, x + 0.2, ya, yb, -0.5, 0), TIN) for i, (x, ya, yb) in enumerate(legs)]
+
+    # Printed texts, a little above the surface: exactly on it, the two colours would flicker. The logo of the maker is left out.
+    above, turn = 0.01, FreeCAD.Rotation(Vector(0, 0, 1), 90)
+    title = printed("1.54inch LCD Module", 1.65, 23.0)
+    title.Placement = FreeCAD.Placement(Vector(47.5, 6.1, board + above), turn).multiply(title.Placement)
+    frame = Part.makePlane(34.6, 32.4, Vector(7.75, 1.3, board + above)).cut(Part.makePlane(34.3, 32.1, Vector(7.9, 1.45, board + above)))
+    parts += [("print_title", title, SILK), ("print_frame", frame, SILK)]
+
+    def behind(text, x, y, height, length):
+        """A text on the back, readable from there. (x, y) is its left end for the reader, who sees x grow towards the left."""
+        shape = printed(text, height, length)
+        shape.rotate(Vector(0, 0, 0), Vector(0, 1, 0), 180)
+        shape.translate(Vector(x, y, -above))
+        return shape
+    lines = [behind("1.54inch LCD Module", 32.6, 30.9, 1.6, 22.8), behind("ST7789 Controller", 32.6, 28.8, 1.25, 15.5),
+             behind("240x240 Pixels", 32.6, 26.8, 1.25, 12.8)]
+    for i, name in enumerate(("VCC", "GND", "DIN", "CLK", "CS", "DC", "RST", "BL")):     # photo; the same order on both connectors
+        length = {3: 3.2, 2: 2.0}[len(name)]
+        lines.append(behind(name, 38.9, 17.5 + (3.5 - i) * 2.0 - 0.6, 1.2, length))
+        lines.append(behind(name, 4.4 + length, 17.5 + (3.5 - i) * 2.54 - 0.6, 1.2, length))
+    parts.append(("print_back", Part.makeCompound(lines), SILK))
+
+    for _, shape, _ in parts:
+        shape.translate(Vector(-wide / 2, -high / 2, 0))
+    return parts
+
+
 MODELS = {
+    "LCD_Waveshare_1.54inch_240x240_SKU18079": waveshare_display,
     "KEFA_KF7.62-3P_1x03_P7.62mm_Barrier": kefa_terminal,
     "Relay_SPST_Hongfa_HF32FV-G": hongfa_relay,
     "C_Film_KYET_CBB22_L22.5mm_W8.5mm_H16.0mm_P20.00mm": kyet_capacitor,
@@ -337,12 +453,14 @@ MODELS = {
 
 
 def write(name, parts):
-    """Writes one model as a coloured STEP file, after checking that every shape is a closed solid."""
+    """Writes one model as a coloured STEP file, after checking that every shape is a closed solid (or a face, for a print)."""
     document = FreeCAD.newDocument("model")
     objects = []
     for label, shape, colour in parts:
         # A failed operation of the CAD kernel often gives an empty or open shape instead of an error.
-        if not shape.isValid() or not shape.Solids or shape.Volume <= 0:
+        # The prints are the only shapes that are flat on purpose.
+        flat = label.startswith("print_")
+        if not shape.isValid() or not shape.Faces or (not flat and (not shape.Solids or shape.Volume <= 0)):
             raise ValueError(f"{name}: {label} is not a valid solid")
         item = document.addObject("Part::Feature", label)
         item.Shape = shape

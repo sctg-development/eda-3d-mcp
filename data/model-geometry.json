@@ -6934,6 +6934,7 @@
 "SCTG_Custom.3dshapes/Fuse_Walter_2010_8.5x4.0mm_P5.08mm.step": {"digest":"7319f7512cbd2927","min":[-1.71,-2,-3],"max":[6.79,2,9]},
 "SCTG_Custom.3dshapes/Fuseholder_XFCN_BLX-A-B_5x20mm_P22.30mm_Closed.step": {"digest":"faf423b0bfab0df9","min":[-3,-5.125,-4.76],"max":[25.5,5.125,13.4]},
 "SCTG_Custom.3dshapes/KEFA_KF7.62-3P_1x03_P7.62mm_Barrier.step": {"digest":"13d2abdc6e6e9135","min":[-4.66,-10,-4.6],"max":[19.05,2,12.4]},
+"SCTG_Custom.3dshapes/LCD_Waveshare_1.54inch_240x240_SKU18079.step": {"digest":"46bb9815b68106f4","min":[-25,-17.5,-5],"max":[25,17.5,3.7]},
 "SCTG_Custom.3dshapes/L_Bourns_1140_D38.1mm_H26.2mm_P29.21mm.step": {"digest":"c07a347a13e08ccb","min":[-19.05,-19.05,-3],"max":[19.05,19.05,26.2]},
 "SCTG_Custom.3dshapes/L_CommonMode_KEMET_SC-05-100_Vertical.step": {"digest":"ca507cce59b3cc4a","min":[-8.9,-12.324,-3],"max":[8.9,12.324,25]},
 "SCTG_Custom.3dshapes/Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal.step": {"digest":"0edb50bb1bc99cea","min":[-19.05,-0.317,-3.8],"max":[1.27,14.42,5.842]},

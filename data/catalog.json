@@ -225985,6 +225985,44 @@
   }
  },
  {
+  "path": "SCTG_Custom.3dshapes/LCD_Waveshare_1.54inch_240x240_SKU18079.step",
+  "library": "SCTG_Custom",
+  "name": "LCD_Waveshare_1.54inch_240x240_SKU18079",
+  "sizeBytes": 1458779,
+  "description": "Waveshare 1.54inch LCD Module (SKU 18079), IPS colour display 240x240, ST7789, SPI, 8-pin PH 2.0 mm connector on the back, board 50 x 35 mm, four 3 mm holes at 44 x 29 mm. Origin in the middle of the holes, on the back of its board: raise it by the height of the spacers. The connector goes 5 mm below. Spacers, screws, cable, tracks and logo not drawn",
+  "tags": [
+   "display",
+   "LCD",
+   "TFT",
+   "IPS",
+   "screen",
+   "module",
+   "1.54 inch",
+   "240x240",
+   "SPI",
+   "ST7789",
+   "Waveshare",
+   "18079"
+  ],
+  "footprints": [],
+  "size": {
+   "length": 50,
+   "width": 35,
+   "height": 3.7,
+   "bottom": -5,
+   "originOffset": [
+    0,
+    0
+   ]
+  },
+  "origin": {
+   "author": "sctg",
+   "license": "CC-BY-SA-4.0 with the KiCad library exception",
+   "source": "drawn from the 2D drawing of the maker, details measured on its 3D model and on photos",
+   "fidelity": "detailed"
+  }
+ },
+ {
   "path": "SCTG_Custom.3dshapes/Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal_Envelope.step",
   "library": "SCTG_Custom",
   "name": "Molex_22-05-7088_KK-254_1x08_P2.54mm_Horizontal_Envelope",
