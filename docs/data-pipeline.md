@@ -46,13 +46,25 @@ only; the script prints how many.
 
 ### Adding a model of our own
 
-1. Copy the STEP file to `public/models/SCTG_Custom.3dshapes/`. Its origin must be the
+1. Copy the STEP file to `public/models/SCTG_Custom.3dshapes/`, or draw it with the script below. Its origin must be the
    origin of the footprint, with z = 0 on the board surface.
 2. Name it after the part. Add `_Envelope` when it only shows the outside volume.
 3. Add its entry to `data/custom-models.json`, and say there what is not exact. `source` says what it was drawn from, and `fidelity` is
    `detailed`, `simplified` or `envelope`; leave out what you do not know. Without an entry, step 3 stops: `data/catalog.json` is
    written again each time, so a description typed there would be lost.
 4. Run steps 2, 3 and 4 of this page, then `npm run deploy`.
+
+### Drawing a model from a data sheet
+
+`scripts/draw-custom-models.py` draws eight of our models with FreeCAD (tested with version 26, not an npm dependency). Its first
+lines give the command. Do not correct these STEP files by hand: change the script and run it again.
+
+- One function per part. Each number says where it comes from: the data sheet (`sheet`), a measure on its drawing (`scaled`) or a
+  picture (`photo`). Only the first kind is exact.
+- Look at the side from which the maker draws the legs, and at the direction of each pitch. Put the model on its footprint in KiCad
+  and look from below: every leg must be in its hole. A drawing that is only read, and not tried, hides an exchange of two axes.
+- Long legs are cut at 3 mm under the surface of the board, as after soldering.
+- The data sheets and the photos belong to their makers: give their reference, do not add them to this repository.
 
 ## 4. `npm run index`
 

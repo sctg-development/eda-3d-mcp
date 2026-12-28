@@ -40,5 +40,61 @@
   "footprints": [],
   "source": "outside dimensions checked with the data sheets SFH 4650 v1.9 and SFH 3600 v1.7",
   "fidelity": "detailed"
+ },
+ "SCTG_Custom.3dshapes/KEFA_KF7.62-3P_1x03_P7.62mm_Barrier.step": {
+  "description": "KEFA KF7.62-3P barrier terminal block, 3 ways, 7.62 mm pitch, M3 screws, through hole, black housing 22.86 x 12 x 12.4 mm. Origin on pin 1, screws towards -Y. The underside is drawn flat",
+  "tags": ["terminal block", "barrier", "screw terminal", "connector", "KEFA", "KF7.62", "KF7.62-3P", "7.62mm", "C707825"],
+  "footprints": [],
+  "source": "drawn from the dimensions of the data sheet, details from photos of the part: KEFA drawing KF7.62 rev. A",
+  "fidelity": "detailed"
+ },
+ "SCTG_Custom.3dshapes/Relay_SPST_Hongfa_HF32FV-G.step": {
+  "description": "Hongfa HF32FV-G power relay, 1 form A (SPST-NO), 18.4 x 10.2 x 15.5 mm, through hole, 4 pins. Origin on coil pin A1. Markings are not drawn",
+  "tags": ["relay", "power relay", "SPST", "SPST-NO", "1 form A", "Hongfa", "HF32FV-G", "HF32FV", "C4355173"],
+  "footprints": [],
+  "source": "drawn from the dimensions of the data sheet, details from photos of the part: Hongfa HF32FV-G page 86",
+  "fidelity": "detailed"
+ },
+ "SCTG_Custom.3dshapes/C_Film_KYET_CBB22_L22.5mm_W8.5mm_H16.0mm_P20.00mm.step": {
+  "description": "KYET CBB22 polypropylene film capacitor KP105J2J2002, 1 uF 630 V, red epoxy, body 22.5 x 8.5 x 16 mm, 20 mm lead pitch, radial, through hole. Drawn 1.5 mm above the board, on the epoxy of the leads: 17.5 mm high in all",
+  "tags": ["capacitor", "film", "polypropylene", "CBB22", "MKP", "radial", "KYET", "KP105J2J2002", "C390157"],
+  "footprints": [],
+  "source": "drawn from the dimensions of the data sheet, details from photos of the part: KYET KP105J2J2002 page 2",
+  "fidelity": "detailed"
+ },
+ "SCTG_Custom.3dshapes/L_CommonMode_KEMET_SC-05-100_Vertical.step": {
+  "description": "KEMET SC-05-100 common mode choke, 1 mH 5 A, standing toroid 25 mm across and 18.5 mm thick, 4 wire leads, through hole. Origin in the middle of the leads: 17 mm between the ends of one winding (X, across the thickness), 6 mm between windings (Y), both for reference only. Number of turns not exact",
+  "tags": ["inductor", "choke", "common mode", "toroid", "toroidal", "EMI filter", "line filter", "vertical", "KEMET", "SC-05-100", "C1534483"],
+  "footprints": [],
+  "source": "drawn from the dimensions of the data sheet, details from photos of the part: KEMET LF0005_SC page 3 figure 1",
+  "fidelity": "simplified"
+ },
+ "SCTG_Custom.3dshapes/L_Bourns_1140_D38.1mm_H26.2mm_P29.21mm.step": {
+  "description": "Bourns 1140 series high current choke on a ferrite bobbin, 38.1 mm across, 26.2 mm high, 29.21 mm lead pitch, 4.5 mm centre hole, vertical, through hole. Leads of 1.3 mm, for 220 to 330 uH (1140-331K-RC); other values have another wire. Origin in the centre. Colours are not checked on a real part",
+  "tags": ["inductor", "choke", "bobbin", "radial", "high current", "power inductor", "Bourns", "1140", "1140-331K-RC"],
+  "footprints": [],
+  "source": "drawn from the dimensions of the data sheet: Bourns 1140 series page 1",
+  "fidelity": "detailed"
+ },
+ "SCTG_Custom.3dshapes/Fuse_Walter_2010_8.5x4.0mm_P5.08mm.step": {
+  "description": "Walter 2010 series subminiature fuse, square, brown body 8.5 x 4 x 8.5 mm, 5.08 mm lead pitch, radial, through hole. Origin on pin 1",
+  "tags": ["fuse", "subminiature", "square", "radial", "time-lag", "Walter", "2010", "2010T1A250V", "C354900"],
+  "footprints": [],
+  "source": "drawn from the dimensions of the data sheet, details from photos of the part: Walter 2010 series page 18",
+  "fidelity": "detailed"
+ },
+ "SCTG_Custom.3dshapes/Fuseholder_XFCN_BLX-A-B_5x20mm_P22.30mm_Closed.step": {
+  "description": "XFCN BLX-A-B fuse holder for 5 x 20 mm cartridge fuse, with hinged cover, closed, without the fuse, 28.5 x 10.25 x 13.4 mm, 22.3 mm pin pitch, through hole. Origin on the pin of the hinge side. The shape of the contacts is simplified",
+  "tags": ["fuse", "fuseholder", "fuse holder", "5x20mm", "cartridge", "cover", "XFCN", "BLX-A", "BLX-A-B", "C41371862"],
+  "footprints": [],
+  "source": "drawn from the dimensions of the data sheet, details from photos of the part: XFCN drawing BLX-A-B rev. A1",
+  "fidelity": "simplified"
+ },
+ "SCTG_Custom.3dshapes/SW_Push_1P1T_XKB_TS-1187A.step": {
+  "description": "XKB TS-1187A-B-A-B tactile push button, SMD, 5.1 x 5.1 x 1.5 mm, brass actuator of 2 mm, 4 pins. Other codes of the TS-1187A series are higher",
+  "tags": ["button", "switch", "tactile", "push", "tact switch", "SMD", "XKB", "TS-1187A", "TS-1187A-B-A-B", "C318884"],
+  "footprints": ["SW_Push_1P1T_XKB_TS-1187A"],
+  "source": "drawn from the dimensions of the data sheet, details from photos of the part: XKB drawing TS-1187A rev. A0",
+  "fidelity": "detailed"
  }
 }
