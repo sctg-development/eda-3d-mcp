@@ -225675,6 +225675,73 @@
   }
  },
  {
+  "path": "SCTG_Custom.3dshapes/Battery_CR2032.step",
+  "library": "SCTG_Custom",
+  "name": "Battery_CR2032",
+  "sizeBytes": 115220,
+  "description": "CR2032 lithium coin cell, 20 x 3.2 mm, plus side up. Origin in the middle of its lower side: raise it by the height of the floor of the holder. No brand drawn",
+  "tags": [
+   "battery",
+   "coin cell",
+   "button cell",
+   "lithium",
+   "CR2032",
+   "3V"
+  ],
+  "footprints": [],
+  "size": {
+   "length": 20,
+   "width": 20,
+   "height": 3.21,
+   "bottom": 0,
+   "originOffset": [
+    0,
+    0
+   ]
+  },
+  "origin": {
+   "author": "sctg",
+   "license": "CC-BY-SA-4.0 with the KiCad library exception",
+   "source": "drawn from the sizes of IEC 60086-3, edges and texts estimated",
+   "fidelity": "detailed"
+  }
+ },
+ {
+  "path": "SCTG_Custom.3dshapes/BatteryHolder_QJ_CR2032-BS-6-1_1x2032.step",
+  "library": "SCTG_Custom",
+  "name": "BatteryHolder_QJ_CR2032-BS-6-1_1x2032",
+  "sizeBytes": 231168,
+  "description": "Q&J CR2032-BS-6-1 holder for one CR2032 cell, SMD, 28.5 x 16 x 5.5 mm, tails 31.3 mm apart, plus towards +x. Springs drawn bent, as with a cell. The cell is a separate model, Battery_CR2032: raise it by 1.9 mm",
+  "tags": [
+   "battery",
+   "holder",
+   "coin cell",
+   "CR2032",
+   "SMD",
+   "Q&J",
+   "QJ.BS-6",
+   "CR2032-BS-6-1",
+   "C70377"
+  ],
+  "footprints": [],
+  "size": {
+   "length": 31.29,
+   "width": 16,
+   "height": 5.5,
+   "bottom": 0,
+   "originOffset": [
+    0,
+    0
+   ]
+  },
+  "origin": {
+   "author": "sctg",
+   "license": "CC-BY-SA-4.0 with the KiCad library exception",
+   "source": "drawn from the dimensions of the data sheet: Q&J drawing QJ.BS-6; inside scaled on its drawing",
+   "fidelity": "detailed"
+  }
+ },
+ {
   "path": "SCTG_Custom.3dshapes/C_Film_KYET_CBB22_L22.5mm_W8.5mm_H16.0mm_P20.00mm.step",
   "library": "SCTG_Custom",
   "name": "C_Film_KYET_CBB22_L22.5mm_W8.5mm_H16.0mm_P20.00mm",
@@ -225875,6 +225942,46 @@
    "license": "CC-BY-SA-4.0 with the KiCad library exception",
    "source": "drawn from the dimensions of the data sheet, details from photos of the part: XFCN drawing BLX-A-B rev. A1",
    "fidelity": "simplified"
+  }
+ },
+ {
+  "path": "SCTG_Custom.3dshapes/Hirose_DF40C-100DS-0.4V_2x50_P0.4mm.step",
+  "library": "SCTG_Custom",
+  "name": "Hirose_DF40C-100DS-0.4V_2x50_P0.4mm",
+  "sizeBytes": 2162142,
+  "description": "Hirose DF40C-100DS-0.4V(51) board-to-board receptacle, 2x50 contacts, pitch 0.4 mm, 1.45 mm high, stacking height 1.5 mm. Fits the connectors of a Raspberry Pi Compute Module 4 or 5. Inside of the contacts simplified",
+  "tags": [
+   "connector",
+   "board-to-board",
+   "mezzanine",
+   "receptacle",
+   "SMD",
+   "Hirose",
+   "DF40",
+   "DF40C-100DS-0.4V(51)",
+   "CM4",
+   "CM5",
+   "Compute Module",
+   "C597931"
+  ],
+  "footprints": [
+   "Hirose_DF40C-100DS-0.4V_2x50_P0.4mm"
+  ],
+  "size": {
+   "length": 22.6,
+   "width": 3.38,
+   "height": 1.45,
+   "bottom": 0,
+   "originOffset": [
+    0,
+    0
+   ]
+  },
+  "origin": {
+   "author": "sctg",
+   "license": "CC-BY-SA-4.0 with the KiCad library exception",
+   "source": "drawn from the dimensions of the data sheet: Hirose DF40 series, page 4; inside scaled on its drawing",
+   "fidelity": "detailed"
   }
  },
  {
@@ -226162,6 +226269,44 @@
   }
  },
  {
+  "path": "SCTG_Custom.3dshapes/RJ45_Hanrun_HR911130A_Horizontal.step",
+  "library": "SCTG_Custom",
+  "name": "RJ45_Hanrun_HR911130A_Horizontal",
+  "sizeBytes": 455850,
+  "description": "Hanrun HR911130A RJ45 connector with 1000BASE-T transformers and two LED, green and yellow, through hole, 16.04 x 21.3 x 13.5 mm. Origin in the middle of the two posts, opening towards -y. Logo and date code not drawn",
+  "tags": [
+   "connector",
+   "RJ45",
+   "Ethernet",
+   "MagJack",
+   "magnetics",
+   "1000BASE-T",
+   "gigabit",
+   "LED",
+   "THT",
+   "Hanrun",
+   "HR911130A",
+   "C54408"
+  ],
+  "footprints": [],
+  "size": {
+   "length": 21.3,
+   "width": 16.74,
+   "height": 13.51,
+   "bottom": -3.4,
+   "originOffset": [
+    0,
+    0.27
+   ]
+  },
+  "origin": {
+   "author": "sctg",
+   "license": "CC-BY-SA-4.0 with the KiCad library exception",
+   "source": "drawn from the dimensions of the data sheet: Hanrun HR911130A rev. A, page 2; inside scaled on its drawing",
+   "fidelity": "detailed"
+  }
+ },
+ {
   "path": "SCTG_Custom.3dshapes/SW_Push_1P1T_XKB_TS-1187A.step",
   "library": "SCTG_Custom",
   "name": "SW_Push_1P1T_XKB_TS-1187A",
@@ -226196,6 +226341,42 @@
    "author": "sctg",
    "license": "CC-BY-SA-4.0 with the KiCad library exception",
    "source": "drawn from the dimensions of the data sheet, details from photos of the part: XKB drawing TS-1187A rev. A0",
+   "fidelity": "detailed"
+  }
+ },
+ {
+  "path": "SCTG_Custom.3dshapes/USB_A_LAILAN_LAIL-TYPE-A-4P-06Y-ZC_Vertical.step",
+  "library": "SCTG_Custom",
+  "name": "USB_A_LAILAN_LAIL-TYPE-A-4P-06Y-ZC_Vertical",
+  "sizeBytes": 278286,
+  "description": "LAILAN LAIL-TYPE-A-4P-06Y-ZC USB-A 2.0 receptacle, vertical, through hole, 13.8 mm high, 14.5 x 7.2 mm lips. Origin in the middle of the four contacts, legs of the shell towards -y. White insulator assumed",
+  "tags": [
+   "connector",
+   "USB",
+   "USB-A",
+   "receptacle",
+   "vertical",
+   "THT",
+   "LAILAN",
+   "LAILIAN",
+   "LAIL-TYPE-A-4P-06Y-ZC",
+   "C55553059"
+  ],
+  "footprints": [],
+  "size": {
+   "length": 15.3,
+   "width": 7.2,
+   "height": 13.8,
+   "bottom": -4,
+   "originOffset": [
+    0,
+    1.14
+   ]
+  },
+  "origin": {
+   "author": "sctg",
+   "license": "CC-BY-SA-4.0 with the KiCad library exception",
+   "source": "drawn from the dimensions of the data sheet: LAILAN drawing rev. A; springs scaled on its drawing",
    "fidelity": "detailed"
   }
  },

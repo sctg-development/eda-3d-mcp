@@ -45,6 +45,8 @@ COPPER, EPOXY_RED, FUSE_BROWN = (0.80, 0.42, 0.24), (0.52, 0.10, 0.09), (0.42, 0
 FERRITE = (0.23, 0.23, 0.25)
 BOARD_BLUE, SILK, IVORY, GOLD = (0.03, 0.19, 0.55), (0.95, 0.95, 0.95), (0.91, 0.88, 0.78), (0.80, 0.58, 0.20)
 GLASS, SCREEN, TAN = (0.06, 0.06, 0.07), (0.015, 0.015, 0.03), (0.66, 0.50, 0.36)
+# The nickel of a cell is darker than a polished one: a light grey looks like white plastic in a viewer without reflections.
+CELL_NICKEL, ENGRAVED, LED_GREEN, LED_YELLOW = (0.55, 0.54, 0.51), (0.27, 0.27, 0.28), (0.25, 0.72, 0.30), (0.95, 0.80, 0.15)
 
 # A font that comes with FreeCAD (free licence), so that the script draws the same letters on any computer.
 FONT = os.path.join(matplotlib.get_data_path(), "fonts", "ttf", "DejaVuSans-Bold.ttf")
@@ -439,6 +441,185 @@ def waveshare_display():
     return parts
 
 
+def hirose_receptacle():
+    """Hirose DF40C-100DS-0.4V(51), receptacle for a stacking height of 1.5 mm, page 4. Origin: centre of the part, like the KiCad footprint."""
+    count, pitch = 50, 0.4                               # sheet: 2 x 50 contacts, 0.4 apart, so 19.6 from the first to the last
+    long, wide, height = 22.6, 2.88, 1.45                # sheet: A, body, D
+    housing = box(-long / 2, long / 2, -wide / 2, wide / 2, 0.03, height)
+    # Scaled: between its two ends the wall is lower by 0.2, and a ditch goes around a middle island. The plug enters the ditch.
+    housing = housing.cut(box(-10.3, 10.3, -2, 2, height - 0.2, 2))
+    ditch = box(-10.35, 10.35, -1.08, 1.08, 0.4, 2).cut(box(-10.0, 10.0, -0.5, 0.5, 0, height - 0.25))
+    housing = housing.cut(ditch)
+    # Photo: the entry is bevelled at the two ends, which guide the plug.
+    for side in (-1, 1):
+        wedge = Part.Face(Part.makePolygon([Vector(side * x, -1.25, z) for x, z in ((10.3, 1.0), (10.95, 1.5), (10.3, 1.5), (10.3, 1.0))]))
+        housing = housing.cut(wedge.extrude(Vector(0, 2.5, 0)))
+    # Scaled: slots of the island, seen on the top view between the two suction areas.
+    slots = [box(x - 0.1, x + 0.1, -0.22, 0.22, 1.0, 2) for x in [0.45 * i for i in range(-7, 8)]]
+    slots += [box(x - 1.0, x + 1.0, -0.2, 0.2, 1.0, 2) for x in (-4.9, 4.9)]
+    housing = housing.cut(slots)
+    contacts = []
+    for i in range(count):
+        x = (i - (count - 1) / 2) * pitch
+        for side in (-1, 1):
+            # Sheet: 0.12 wide, tails 3.38 apart. Scaled: one strip goes from the tail over the wall, down and up again on the island.
+            path = [(1.69, 0), (1.44, 0), (1.44, 0.95), (1.06, 0.95), (1.06, 0.42), (0.52, 0.42), (0.52, 1.1), (0.62, 1.1), (0.62, 0.52),
+                    (0.96, 0.52), (0.96, 1.05), (1.52, 1.05), (1.52, 0.1), (1.69, 0.1)]
+            corners = [Vector(x - 0.06, side * y, z) for y, z in path]
+            contacts.append(Part.Face(Part.makePolygon([*corners, corners[0]])).extrude(Vector(0.12, 0, 0)))
+    return [("housing", housing, BLACK), ("contacts", Part.makeCompound(contacts), GOLD)]
+
+
+def qj_battery_holder():
+    """Q&J CR2032-BS-6-1, holder for a CR2032, drawing QJ.BS-6. Origin: centre of the part; "+" is towards +x.
+
+    The springs are drawn bent, as with a cell: put the model Battery_CR2032 at the same place, 1.9 mm higher.
+    """
+    height, floor = 5.5, 1.5                             # sheet: 5.5; the floor is scaled
+    corner = prism([(-11.05, -8), (11.05, -8), (11.05, 6.6), (9.65, 8), (-11.05, 8)], 0, height)     # sheet: 22.1 x 16; cut corner scaled
+    ears = box(-14.25, 14.25, -3.55, 3.55, 0, height)    # sheet: 28.5; width scaled
+    housing = union([corner, ears]).cut(cylinder(0, 0, floor, height + 1, 10.15))    # sheet: a cell of 20
+    # Scaled: openings of the floor, which leave two bridges; passages of the springs through the ears.
+    openings = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            oval = union([box(4.9, 8.0, 4.2, 6.7, -1, floor + 1), cylinder(4.9, 5.45, -1, floor + 1, 1.25), cylinder(8.0, 5.45, -1, floor + 1, 1.25)])
+            mirrored = oval if sx > 0 else oval.mirror(Vector(0, 0, 0), Vector(1, 0, 0))
+            openings.append(mirrored if sy > 0 else mirrored.mirror(Vector(0, 0, 0), Vector(0, 1, 0)))
+        openings += [box(*sorted((sx * 8.9, sx * 10.9)), -2.0, 2.0, 0.4, height + 1), box(*sorted((sx * 12.9, sx * 14.3)), -2.0, 2.0, -1, height - 0.9),
+                     box(*sorted((sx * 10.8, sx * 14.3)), -2.0, 2.0, height - 0.9, height + 1)]
+    # Sheet: "+" and "-" in circles, hollow, on two corners.
+    marks = [cylinder(x, y, height - 0.15, height + 1, 0.95).cut(cylinder(x, y, 0, height + 2, 0.8)) for x, y in ((9.6, -6.4), (-9.6, 6.4))]
+    marks += [box(9.05, 10.15, -6.5, -6.3, height - 0.15, height + 1), box(9.5, 9.7, -6.95, -5.85, height - 0.15, height + 1),
+              box(-10.15, -9.05, 6.3, 6.5, height - 0.15, height + 1)]
+    housing = housing.cut([*openings, *marks])
+
+    def spring(path, wide):
+        """A strip of 0.15 (sheet) that follows `path`, a list of (x, z)."""
+        pieces = []
+        for (xa, za), (xb, zb) in zip(path, path[1:]):
+            along = Vector(xb - xa, 0, zb - za).normalize() * 0.075
+            across = Vector(-along.z, 0, along.x)
+            a, b = Vector(xa, -wide / 2, za) - along, Vector(xb, -wide / 2, zb) + along
+            ring = [a + across, b + across, b - across, a - across]
+            pieces.append(Part.Face(Part.makePolygon([*ring, ring[0]])).extrude(Vector(0, wide, 0)))
+        return union(pieces)
+    # Sheet: tails 31.3 apart, 3.5 wide. Scaled: from the tail the strip climbs outside the ear, passes over it and comes back to the cell.
+    plus = spring([(15.57, 0.075), (13.3, 0.075), (13.3, 4.7), (10.6, 4.7), (10.5, 1.2), (10.12, 3.3), (10.45, 4.3)], 3.5)
+    minus = spring([(-15.57, 0.075), (-13.3, 0.075), (-13.3, 4.7), (-10.6, 4.7), (-10.5, 0.7), (-9.2, 0.7), (-8.9, 1.62), (-3.2, 1.8)], 3.5)
+    slit = box(-6.2, -3.0, -0.5, 0.5, 1.0, 2.5)          # sheet: the end of the lower spring is a fork
+    return [("housing", housing, WHITE), ("contact_plus", plus, TIN), ("contact_minus", minus.cut(slit), TIN)]
+
+
+def cell_cr2032():
+    """Lithium cell CR2032, sizes of IEC 60086-3: 20 x 3.2 mm. Origin: centre of its lower side, the negative one, on z = 0."""
+    can = cylinder(0, 0, 0.35, 3.2, 10.0)
+    can = can.makeFillet(0.5, [e for e in can.Edges if isinstance(e.Curve, Part.Circle) and e.CenterOfMass.z > 3])
+    can = can.makeFillet(0.25, [e for e in can.Edges if isinstance(e.Curve, Part.Circle) and e.CenterOfMass.z < 0.4])
+    cap = cylinder(0, 0, 0, 0.5, 8.6)
+    cap = cap.makeFillet(0.25, [e for e in cap.Edges if isinstance(e.Curve, Part.Circle) and e.CenterOfMass.z < 0.1])
+    seal = cylinder(0, 0, 0.3, 0.45, 9.1)
+    texts = []
+    for text, x, y, size, length in (("+", -1.3, 4.2, 2.6, 2.6), ("CR2032", -5.6, -0.9, 2.2, 11.2), ("3V", -1.9, -5.2, 2.0, 3.8)):
+        shape = printed(text, size, length)
+        shape.translate(Vector(x, y, 3.2 + 0.01))
+        texts.append(shape)
+    return [("can", can.cut(cylinder(0, 0, 0, 0.45, 9.1)), CELL_NICKEL), ("cap", cap, CELL_NICKEL), ("seal", seal.cut(cap), DARK),
+            ("print_type", Part.makeCompound(texts), ENGRAVED)]
+
+
+def hanrun_network():
+    """Hanrun HR911130A, RJ45 with its transformers and two LED, page 2. Origin: middle of the two posts; the opening is towards -y."""
+    half, front, back, height = 8.02, -10.92, 10.38, 13.5     # sheet: 16.04 x 21.30 x 13.50
+    metal = 0.25
+    shield = box(-half, half, front, back, 0.35, height)
+    shield = shield.makeFillet(0.35, [*edges_along(shield, Vector(0, 1, 0), lambda m: m.z > 13), *edges_along(shield, Vector(0, 0, 1), lambda m: m.y > 10)])
+    shield = shield.cut(box(-half + metal, half - metal, front + metal, back - metal, 0, height - metal))
+    window = box(-6.55, 6.55, front - 1, front + 1, 0, 11.9)                                 # scaled on the front view
+    shield = shield.cut(window)
+    # Sheet, side view: the rear plate is folded over the two sides, and a square boss holds it.
+    for side in (-1, 1):
+        flap = box(*sorted((side * half, side * (half + 0.2))), 7.2, back, 0.6, height - 0.6)
+        boss = box(*sorted((side * half, side * (half + 0.35))), 8.0, 9.1, 1.9, 3.0)
+        shield = shield.fuse([flap, boss])
+    # Sheet: shield legs 15.49 apart, 3.05 behind the posts, at least 3.05 long.
+    tabs = [leg(side * 7.745, 3.05, 0.3, 1.3, 1.0, -3.05, 0.4) for side in (-1, 1)]
+
+    core = box(-half + metal, half - metal, front + 0.12, back - metal, 0, height - metal)
+    # Scaled on the front view: room of the plug (11.8 wide), then two steps for its clip, which is on the side of the board.
+    room = [box(-5.9, 5.9, front - 1, 1.6, 3.7, 11.3), box(-3.4, 3.4, front - 1, 0.5, 2.4, 3.8), box(-2.05, 2.05, front - 1, 0.5, 1.2, 2.5)]
+    lamps = [box(x - 1.35, x + 1.35, front - 1, front + 3, 0.95, 2.75) for x in (-5.2, 5.2)]
+    core = core.cut([*room, *lamps, box(-half, half, front - 1, front + metal, 11.9, height), box(-half, -6.5, front - 1, front + metal, 0, height),
+                     box(6.5, half, front - 1, front + metal, 0, height)])
+    posts = []
+    for x in (-5.715, 5.715):                            # sheet: holes of 3.25; the post is slit so that it can bend
+        post = cylinder(x, 0, -3.4, 0.1, 1.55)
+        post = post.makeChamfer(0.5, [e for e in post.Edges if isinstance(e.Curve, Part.Circle) and e.CenterOfMass.z < -3])
+        posts.append(post.cut([box(x - 0.3, x + 0.3, -2, 2, -4, -0.8)]))
+    parts = [("body", union([core, *posts]), BLACK), ("shield", union([shield, *tabs]), NICKEL)]
+    # Photo: inside, two leaves of the shield touch the shell of the plug.
+    leaves = [box(*sorted((side * 5.9, side * 5.55)), front + 0.6, front + 5.5, 7.0, 9.4) for side in (-1, 1)]
+    parts.append(("leaves", Part.makeCompound(leaves), NICKEL))
+    wires = []
+    for i in range(8):                                   # sheet: eight contacts; 1.02 apart is the standard of the RJ45 plug
+        x = (i - 3.5) * 1.02
+        path = [(front + 1.6, 11.32), (front + 2.1, 11.32), (0.2, 8.2), (0.0, 8.0), (front + 1.9, 10.95), (front + 1.6, 10.95)]
+        corners = [Vector(x - 0.17, y, z) for y, z in path]
+        wires.append(Part.Face(Part.makePolygon([*corners, corners[0]])).extrude(Vector(0.34, 0, 0)))
+    parts.append(("contacts", Part.makeCompound(wires), GOLD))
+    # Sheet: seen from the opening, green on the left and yellow on the right.
+    parts += [("led_green", box(-6.5, -3.9, front + 0.05, front + 2.9, 1.0, 2.7), LED_GREEN), ("led_yellow", box(3.9, 6.5, front + 0.05, front + 2.9, 1.0, 2.7), LED_YELLOW)]
+    legs = [leg(-5.715 + 2.54 * i, 8.89, 0.45, 0.45, 0.1, -3.05, 0.15) for i in range(5)]
+    legs += [leg(-4.445 + 2.54 * i, 6.35, 0.45, 0.45, 0.1, -3.05, 0.15) for i in range(5)]
+    legs += [leg(x, -4.9, 0.5, 0.5, 0.1, -3.05, 0.15) for x in (-6.625, -4.085, 4.085, 6.625)]
+    parts.append(("legs", Part.makeCompound(legs), TIN))
+    mark = printed("HR911130A", 1.6, 12.0)
+    mark.translate(Vector(-6.0, -1.0, height + 0.01))
+    parts.append(("print_type", mark, ENGRAVED))
+    return parts
+
+
+def lailan_usb():
+    """LAILAN LAIL-TYPE-A-4P-06Y-ZC, USB-A that looks up. Origin: middle of the four contacts; the legs of the shell are towards -y."""
+    height, metal = 13.8, 0.3                            # sheet: 13.80; metal: half of 13.10 - 12.50
+    low, high = -4.0, 1.72                               # sheet: contacts 2.40 + 1.60 from the side of the legs; 5.12 inside
+    middle = (low + high) / 2
+    shell = box(-6.55, 6.55, low, high, 0.2, height)
+    shell = shell.makeFillet(0.6, edges_along(shell, Vector(0, 0, 1)))
+    # Sheet: lips of 14.50 and 7.20, each on its own side, so the corners stay free. They are bent outwards to guide the plug.
+    lips = [box(-5.7, 5.7, middle - 3.6, middle + 3.6, height - metal, height), box(-7.25, 7.25, middle - 1.83, middle + 1.83, height - metal, height)]
+    shell = shell.fuse([lip.makeFillet(0.25, edges_along(lip, Vector(0, 0, 1))) for lip in lips])
+    shell = shell.cut(box(-6.25, 6.25, low + metal, high - metal, -1, height + 1))
+    springs = []
+    for x in (-3.15, 3.15):                              # scaled: windows of 3.7 x 6.4 on both large sides
+        shell = shell.cut(box(x - 1.85, x + 1.85, low - 1, high + 1, 6.2, 12.6))
+        for y, inwards in ((low, 1), (high, -1)):
+            # The leaf starts at the bottom of the window, enters the opening by 0.6 and comes back: it holds the plug.
+            path = [(0, 6.0), (0.6, 10.6), (0.1, 12.0), (0.35, 12.0), (0.9, 10.6), (0.3, 6.0)]
+            corners = [Vector(x - 1.1, y + inwards * d, z) for d, z in path]
+            springs.append(Part.Face(Part.makePolygon([*corners, corners[0]])).extrude(Vector(2.2, 0, 0)))
+    for side in (-1, 1):                                 # scaled: one smaller window on each narrow side
+        shell = shell.cut(box(*sorted((side * 6.0, side * 7.0)), middle - 1.6, middle + 1.6, 6.2, 11.9))
+        path = [(6.55, 6.0), (5.95, 10.2), (6.4, 11.4), (6.15, 11.4), (5.65, 10.2), (6.25, 6.0)]
+        corners = [Vector(side * x, middle - 1.0, z) for x, z in path]
+        springs.append(Part.Face(Part.makePolygon([*corners, corners[0]])).extrude(Vector(0, 2.0, 0)))
+        # Sheet: legs 15.30 apart at their widest, 1.70 under the board, 4.00 long. This elbow holds the part before soldering.
+        path = [(6.25, 1.6), (6.25, 0.0), (7.35, -1.7), (6.3, -4.0), (6.6, -4.0), (7.65, -1.7), (6.55, 0.0), (6.55, 1.6)]
+        corners = [Vector(side * x, -3.2, z) for x, z in path]
+        springs.append(Part.Face(Part.makePolygon([*corners, corners[0]])).extrude(Vector(0, 1.6, 0)))
+    shell = shell.fuse(springs)
+
+    inner = box(-6.2, 6.2, low + metal + 0.02, high - metal - 0.02, 0, 2.6)
+    tongue = box(-5.55, 5.55, -0.95, 0.75, 2.5, 12.9)    # sheet: 11.10; its place in the opening is scaled
+    tongue = tongue.makeChamfer(0.35, edges_along(tongue, Vector(1, 0, 0), lambda m: m.z > 12.8))
+    contacts = []
+    for i, x in enumerate((-3.5, -1.0, 1.0, 3.5)):       # sheet: 2.00 and 7.00
+        tongue = tongue.cut(box(x - 0.55, x + 0.55, -1.0, -0.8, 2.6, 12.2))
+        # The two outer contacts (5 V and ground) touch first: this is the rule of USB, not a dimension of this drawing.
+        contacts += [box(x - 0.5, x + 0.5, -1.1, -0.82, 2.6, 12.1 if i in (0, 3) else 11.1), leg(x, 0, 0.65, 0.25, 0.1, -3.0, 0.2)]
+    return [("shell", shell, NICKEL), ("insulator", union([inner, tongue]), WHITE), ("contacts", Part.makeCompound(contacts), GOLD)]
+
+
 MODELS = {
     "LCD_Waveshare_1.54inch_240x240_SKU18079": waveshare_display,
     "KEFA_KF7.62-3P_1x03_P7.62mm_Barrier": kefa_terminal,
@@ -449,6 +630,11 @@ MODELS = {
     "Fuse_Walter_2010_8.5x4.0mm_P5.08mm": walter_fuse,
     "Fuseholder_XFCN_BLX-A-B_5x20mm_P22.30mm_Closed": xfcn_fuse_holder,
     "SW_Push_1P1T_XKB_TS-1187A": xkb_button,
+    "Hirose_DF40C-100DS-0.4V_2x50_P0.4mm": hirose_receptacle,
+    "BatteryHolder_QJ_CR2032-BS-6-1_1x2032": qj_battery_holder,
+    "Battery_CR2032": cell_cr2032,
+    "RJ45_Hanrun_HR911130A_Horizontal": hanrun_network,
+    "USB_A_LAILAN_LAIL-TYPE-A-4P-06Y-ZC_Vertical": lailan_usb,
 }
 
 
