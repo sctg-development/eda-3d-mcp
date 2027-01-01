@@ -1,0 +1,12 @@
+{
+  "about": "What this project is for, shown on the map of the projects. Change it here when the project changes. role: 44 characters at most.",
+  "group": "base",
+  "fr": {
+    "role": "Recherche de modèles 3D",
+    "text": "Trouve le modèle 3D d’un composant électronique dans la bibliothèque de KiCad, avec des mots simples. Il sert à la conception des cartes, et se consulte depuis une page web ou par un assistant."
+  },
+  "en": {
+    "role": "Search for 3D models",
+    "text": "Finds the 3D model of an electronic part in the library of KiCad, with plain words. It serves the design of the boards, and is used from a web page or by an assistant."
+  }
+}
