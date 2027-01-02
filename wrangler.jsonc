@@ -68,5 +68,23 @@
     // initialize and tools/call messages. Only applies when MCP_AUTH_TOKEN is set.
     "MCP_ANON_DAILY_LIMIT": "100",
     "MCP_ANON_GLOBAL_DAILY_LIMIT": "1000"
+  },
+
+  // `wrangler preview`, which Cloudflare runs for each branch that is not `main`, refuses to start without this block.
+  // A preview inherits no binding and no variable. Qdrant is left out on purpose: a preview has a public address and no
+  // access key, so it only serves to look at the pages and the models. The search answers with an error there.
+  "previews": {
+    "observability": { "enabled": true },
+    "durable_objects": {
+      "bindings": [
+        { "name": "MCP_SESSIONS", "class_name": "McpSession" },
+        { "name": "ANON_QUOTA", "class_name": "DailyQuota" }
+      ]
+    },
+    // Other namespaces than the production: a trial must not use the requests of the visitors.
+    "ratelimits": [
+      { "name": "RATE_LIMITER", "namespace_id": "41003", "simple": { "limit": 60, "period": 60 } },
+      { "name": "INIT_LIMITER", "namespace_id": "41004", "simple": { "limit": 10, "period": 60 } }
+    ]
   }
 }

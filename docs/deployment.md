@@ -64,3 +64,9 @@ never serves an index that lags behind the files (or the opposite).
 Attach one in the Cloudflare dashboard. It enables the Cache API used by
 `cachedSearchModels`, which reduces Qdrant inference usage; set `PUBLIC_BASE_URL`
 if links must use the custom domain.
+
+## Preview of a branch
+
+When its repository is connected to Cloudflare, each branch other than `main` gets an address of its own (`wrangler preview`). It is made from the block `previews` of
+`wrangler.jsonc`, which inherits nothing from the production. The pages and the models work there. The search does not: a preview is
+public, so it receives neither the address nor the key of Qdrant. Test the search with `npm run dev`.
