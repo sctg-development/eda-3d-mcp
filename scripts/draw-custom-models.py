@@ -1,3 +1,5 @@
+# Copyright (c) 2026 SCTG Development - Ronan Le Meillat
+# SPDX-License-Identifier: MIT
 """Draws our own STEP models from the data sheets of the makers, with FreeCAD.
 
     FREECAD=/Applications/FreeCAD.app/Contents/Resources        # the folder that holds bin/, lib/ and Mod/
@@ -78,9 +80,11 @@ def octagon(width, cut):
 def edges_along(shape, axis, keep=lambda middle: True):
     """The straight edges of `shape` parallel to `axis` whose middle satisfies `keep`: how the edges to round are chosen."""
     found = []
+    # A curved edge has no single direction to compare with the axis.
     for edge in shape.Edges:
         if isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
             first, last = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+            # The product of two parallel directions is zero, whichever way the edge was drawn.
             if (last - first).normalize().cross(axis).Length < 1e-6 and keep((first + last) * 0.5):
                 found.append(edge)
     return found
@@ -89,6 +93,7 @@ def edges_along(shape, axis, keep=lambda middle: True):
 def leg(x, y, wide, deep, top, bottom, point=0.4):
     """A flat leg with a narrow tip, so that it does not look like a cut bar. `wide` is along x, `deep` along y."""
     body = box(x - wide / 2, x + wide / 2, y - deep / 2, y + deep / 2, bottom, top)
+    # The chamfer follows the small side of the leg, so the tip gets narrow along the large one.
     axis = Vector(0, 1, 0) if wide > deep else Vector(1, 0, 0)
     # Less than half of the width: the two chamfers must not meet.
     size = min(point, max(wide, deep) * 0.4)
@@ -132,6 +137,7 @@ def kefa_terminal():
     wall, inset = 1.25, 0.5                              # scaled: barriers, which pass the base by 0.5 on each side
     middle = (rear + front) / 2                          # scaled: the screw is in the middle of the depth
 
+    # The base stays 0.5 inside the barriers, at the front and at the rear.
     housing = [box(left, right, front + inset, rear - inset, 0, deck)]
     for i in range(ways + 1):
         # The two outer barriers are half as thick, so that two terminals side by side keep the pitch.
@@ -145,10 +151,13 @@ def kefa_terminal():
     parts = [("housing", union(housing), BLACK)]
     for i in range(ways):
         x = i * pitch
+        # A cross-shaped plate, the clamp on it, then the head of the screw: each one starts at the height where the
+        # last one ends.
         plate = union([box(x - 3.1, x + 3.1, middle - 3.1, middle + 3.1, deck, deck + 0.8),
                        box(x - 1.5, x + 1.5, middle - 4.7, middle + 4.7, deck, deck + 0.8)])
         clamp = box(x - 3.0, x + 3.0, middle - 3.0, middle + 3.0, deck + 0.8, deck + 1.8)
         head = cylinder(x, middle, deck + 1.8, deck + 3.7, 2.55)
+        # Only the upper circle of the head: the lower one lies on the clamp.
         head = head.makeFillet(0.5, [e for e in head.Edges if isinstance(e.Curve, Part.Circle) and e.CenterOfMass.z > deck + 3.6])
         # Photo: the head takes a cross or a flat screwdriver.
         cross = union([box(x - 2.0, x + 2.0, middle - 0.4, middle + 0.4, deck + 2.7, deck + 4),
@@ -164,6 +173,7 @@ def hongfa_relay():
     x0, x1, y0, y1 = -1.6, 16.8, -8.9, 1.3               # sheet: 18.4 x 10.2, coil leg 1.3 from the side, contact 4.1 from the end
     foot, height = 0.4, 15.5                             # sheet: the body stands on feet of 0.4
     body = box(x0, x1, y0, y1, foot, height)
+    # The lower edges stay sharp: they are close to the board, where they are hardly seen.
     body = body.makeFillet(0.4, [*edges_along(body, Vector(0, 0, 1)), *edges_along(body, Vector(1, 0, 0), lambda m: m.z > 15),
                                  *edges_along(body, Vector(0, 1, 0), lambda m: m.z > 15)])
     # Photo: raised blocks at both ends, around the legs, with a recess between them.
@@ -177,6 +187,7 @@ def kyet_capacitor():
     """KYET KP105J2J2002, CBB22 film capacitor dipped in epoxy, page 2. Origin: leg 1."""
     wide, high, thick, pitch = 22.5, 16.0, 8.5, 20.0     # sheet, each +/- 1 mm
     meniscus = 1.5                                       # sheet: the epoxy may run 1.5 down the legs, which lifts the body
+    # The sheet gives the legs and the width: the body is taken as centred on the legs.
     x0 = (pitch - wide) / 2
     body = box(x0, x0 + wide, -thick / 2, thick / 2, meniscus, meniscus + high)
     body = body.makeFillet(1.8, body.Edges)              # photo: a dipped part has no sharp edge
@@ -208,6 +219,7 @@ def kemet_choke():
         start, axis = Vector(x0, 0, centre), Vector(1, 0, 0)
         return Part.makeCylinder(r1, x1 - x0, start, axis).cut(Part.makeCylinder(r0, x1 - x0, start, axis))
 
+    # `half`, `r_in` and `r_out` are at the middle of the wire, so the case stops half a wire before them.
     face = half - wire / 2
     case = tube(r_in + wire / 2, r_out - wire / 2, -face, face)
     # Photo: a white bar keeps the two windings apart, thin in the hole and wide on the ring.
@@ -219,6 +231,7 @@ def kemet_choke():
         side = Vector(0, math.sin(angle), math.cos(angle))
 
         def at(x, radius):
+            """A point of this turn: its place along the axis, and its distance from the axis."""
             return Vector(x, 0, centre) + side * radius
         corners = [at(-half, r_in), at(half, r_in), at(half, r_out), at(-half, r_out)]
         curve = Part.makePolygon([*corners, corners[0]])
@@ -234,6 +247,7 @@ def kemet_choke():
         start = pieces[1]
         middle = start.Vertexes[0].Point
         section = Part.Wire(Part.makeCircle(wire / 2, middle, (start.Vertexes[-1].Point - middle).normalize()))
+        # The same closed line, but it begins with the piece that carries the section.
         curve = Part.Wire([*pieces[1:], pieces[0]])
         return curve.makePipeShell([section], True, True)
 
@@ -247,6 +261,7 @@ def kemet_choke():
             # The end leaves the hole on the face of the ring and goes straight down. y = +3 is winding 1, pads 1 and 2.
             parts.append((f"end_{number}_{'left' if x < 0 else 'right'}", cylinder(x, sign * 3.0, 1.0, centre - r_in, wire / 2), COPPER))
             parts.append((f"leg_{number}_{'left' if x < 0 else 'right'}", cylinder(x, sign * 3.0, -CUT_LEG, 1.0, wire / 2), TIN))
+    # Windings thicker than the maximum of the sheet would not be noticed on the screen.
     assert face + 0.6 <= thick / 2 and half + wire / 2 <= thick / 2, "wider than the data sheet allows"
     return parts
 
@@ -255,6 +270,7 @@ def bourns_choke():
     """Bourns 1140-331K-RC, choke on a bobbin core. 1140 series, page 1. Origin: middle of the part."""
     radius, height, pitch, wire = 38.1 / 2, 26.2, 1.15 * 25.4, 0.051 * 25.4                 # sheet: maxima, dimensions C and D
     flange, inner, hole = 3.0, 34.2 / 2, 4.5 / 2                                            # scaled, scaled, sheet
+    # A bobbin: two flanges and a middle. The tube covers the middle, so its radius is never seen.
     core = [cylinder(0, 0, 0, flange, radius), cylinder(0, 0, height - flange, height, radius), cylinder(0, 0, 0, height, 10.0)]
     core = union(core).cut(cylinder(0, 0, -1, height + 1, hole))
     parts = []
@@ -280,6 +296,7 @@ def walter_fuse():
     # Photo: a black base closes the cap from below; it is seen between the legs and through a window on each side.
     cap = cap.cut(box(x0 + 0.5, x0 + wide - 0.5, -thick / 2 + 0.5, thick / 2 - 0.5, foot, foot + 2.2))
     cap = cap.cut(box(x0 - 1, x0 + wide + 1, -0.8, 0.8, foot + 0.8, foot + 1.6))
+    # In this order: the part inside the cap, the bar that is seen through the windows, and the foot between the legs.
     base = union([box(x0 + 0.5, x0 + wide - 0.5, -thick / 2 + 0.5, thick / 2 - 0.5, foot + 0.2, foot + 2.2),
                   box(x0 + 0.15, x0 + wide - 0.15, -0.8, 0.8, foot + 0.8, foot + 1.6),
                   box(pitch / 2 - 1.3, pitch / 2 + 1.3, -0.9, 0.9, 0, foot + 0.3)])
@@ -298,6 +315,7 @@ def xfcn_fuse_holder():
 
     base = box(x0, x1, -base_half, base_half, 0, base_top)
     base = base.makeFillet(0.6, edges_along(base, Vector(0, 0, 1)))
+    # Between the two towers, the base is open down to its floor.
     base = base.cut(box(gap0, gap1, -10, 10, floor, 20))
     # Each tower is a box open towards the fuse, where the clip is; the fuse is 5.2 mm across.
     for a, b in ((x0 + 1.2, gap0 + 0.1), (gap1 - 0.1, x1 - 1.2)):
@@ -310,6 +328,7 @@ def xfcn_fuse_holder():
     lid = lid.cut(box(x0 + 1.2, x1 - 1.2, -cover_half + 1.1, cover_half - 1.1, base_top - 1, top - 1.3))
     # Sheet: 28.5 overall. The fold of the hinge passes the base on the left, the hook of the lock on the right.
     end = x1 + 28.5 - 25.8 - 1.25
+    # Seen from the side, the fold is a triangle; it is then stretched over 8 mm of the width.
     hinge = Part.Face(Part.makePolygon([Vector(x0, -4, z) + Vector(dx, 0, 0) for dx, z in
                                         ((0.2, 9.0), (-1.25, 10.25), (0.2, 11.5), (0.2, 9.0))])).extrude(Vector(0, 8, 0))
     hook = union([box(x1 - 0.1, end, -2.5, 2.5, 6.85, top), box(x1 - 1.0, x1, -2.5, 2.5, 11.5, top)])     # sheet: 6.55 high
@@ -338,6 +357,7 @@ def xkb_button():
     raised = raised.makeFillet(0.12, [e for e in raised.Edges if e.CenterOfMass.z > dome - 1e-6])
     button = cylinder(0, 0, dome, height, 1.0)           # sheet: 2.0 across
     button = button.makeFillet(0.08, [e for e in button.Edges if isinstance(e.Curve, Part.Circle) and e.CenterOfMass.z > height - 1e-6])
+    # The base is cut where the folded sides pass, and the legs below are cut by the base: no two solids in one place.
     parts = [("base", base.cut(union(sides)), BLACK), ("cover", union([cover, *sides, raised]), NICKEL), ("button", button, BRASS)]
     # Sheet: 6.5 over the legs, 3.7 between them, 0.5 wide. The list of materials says 0.30 thick, the drawing shows 0.16: drawn here.
     thin, reach = 0.16, 6.5 / 2
@@ -370,6 +390,8 @@ def waveshare_display():
     rings = []
     for places, hole, ring in ((holes, 1.5, 2.05), (pins, 0.44, 0.92)):     # photo: the width of the rings
         for x, y in places:
+            # The hole is cut a little larger than the finished one: the metal of the ring takes this room through the
+            # board.
             pcb = pcb.cut(cylinder(x, y, -1, 3, hole + 0.03))
             tube = union([cylinder(x, y, -0.03, board + 0.03, hole + 0.03), cylinder(x, y, -0.03, 0, ring),
                           cylinder(x, y, board, board + 0.03, ring)])
@@ -395,6 +417,7 @@ def waveshare_display():
     # The plug is a side entry connector of 8 ways with a pitch of 2.0 (sheet), PH series, 5.0 high (maker).
     c0, c1, d0, d1, deep = 43.5, 49.62, 7.4, 27.6, -5.0                     # maker
     housing = box(c0, c1, d0, d1, deep, 0).cut(box(c0 + 0.9, 60, d0 + 0.8, d1 - 0.8, deep + 0.6, -0.6))
+    # Two walls go on behind the plug, one at each end.
     for y in (d0, d1 - 0.7):
         housing = housing.fuse(box(42.2, c0 + 0.1, y, y + 0.7, deep, 0))
     for y in (9.3, 25.1):                                                   # photo: two windows for the lock of the cable
@@ -402,6 +425,7 @@ def waveshare_display():
     parts.append(("plug", housing.removeSplitter(), IVORY))
     for i in range(8):
         y = 17.5 + (3.5 - i) * 2.0
+        # One bent strip for each way: on the board, then down inside the plug, then towards its opening.
         contact = union([box(41.0, 43.7, y - 0.25, y + 0.25, -0.4, 0), box(43.2, 43.7, y - 0.25, y + 0.25, -3.15, 0),
                          box(43.2, 48.5, y - 0.25, y + 0.25, -3.15, -2.65)])
         parts.append((f"contact_{i + 1}", contact, TIN))
@@ -418,6 +442,7 @@ def waveshare_display():
     # Printed texts, a little above the surface: exactly on it, the two colours would flicker. The logo of the maker is left out.
     above, turn = 0.01, FreeCAD.Rotation(Vector(0, 0, 1), 90)
     title = printed("1.54inch LCD Module", 1.65, 23.0)
+    # Turned by a quarter: the title runs along the right edge of the board.
     title.Placement = FreeCAD.Placement(Vector(47.5, 6.1, board + above), turn).multiply(title.Placement)
     frame = Part.makePlane(34.6, 32.4, Vector(7.75, 1.3, board + above)).cut(Part.makePlane(34.3, 32.1, Vector(7.9, 1.45, board + above)))
     parts += [("print_title", title, SILK), ("print_frame", frame, SILK)]
@@ -425,11 +450,14 @@ def waveshare_display():
     def behind(text, x, y, height, length):
         """A text on the back, readable from there. (x, y) is its left end for the reader, who sees x grow towards the left."""
         shape = printed(text, height, length)
+        # Turned over and not mirrored: the text looks down and can be read from there.
         shape.rotate(Vector(0, 0, 0), Vector(0, 1, 0), 180)
         shape.translate(Vector(x, y, -above))
         return shape
     lines = [behind("1.54inch LCD Module", 32.6, 30.9, 1.6, 22.8), behind("ST7789 Controller", 32.6, 28.8, 1.25, 15.5),
              behind("240x240 Pixels", 32.6, 26.8, 1.25, 12.8)]
+    # Each name is written twice: near the plug, with its pitch of 2.0, and near the row of holes, with its pitch of
+    # 2.54.
     for i, name in enumerate(("VCC", "GND", "DIN", "CLK", "CS", "DC", "RST", "BL")):     # photo; the same order on both connectors
         length = {3: 3.2, 2: 2.0}[len(name)]
         lines.append(behind(name, 38.9, 17.5 + (3.5 - i) * 2.0 - 0.6, 1.2, length))
@@ -448,6 +476,7 @@ def hirose_receptacle():
     housing = box(-long / 2, long / 2, -wide / 2, wide / 2, 0.03, height)
     # Scaled: between its two ends the wall is lower by 0.2, and a ditch goes around a middle island. The plug enters the ditch.
     housing = housing.cut(box(-10.3, 10.3, -2, 2, height - 0.2, 2))
+    # A block without its middle, which stays as the island.
     ditch = box(-10.35, 10.35, -1.08, 1.08, 0.4, 2).cut(box(-10.0, 10.0, -0.5, 0.5, 0, height - 0.25))
     housing = housing.cut(ditch)
     # Photo: the entry is bevelled at the two ends, which guide the plug.
@@ -467,6 +496,7 @@ def hirose_receptacle():
                     (0.96, 0.52), (0.96, 1.05), (1.52, 1.05), (1.52, 0.1), (1.69, 0.1)]
             corners = [Vector(x - 0.06, side * y, z) for y, z in path]
             contacts.append(Part.Face(Part.makePolygon([*corners, corners[0]])).extrude(Vector(0.12, 0, 0)))
+    # A simple group: the contacts do not touch each other, so there is nothing to join.
     return [("housing", housing, BLACK), ("contacts", Part.makeCompound(contacts), GOLD)]
 
 
@@ -481,6 +511,7 @@ def qj_battery_holder():
     housing = union([corner, ears]).cut(cylinder(0, 0, floor, height + 1, 10.15))    # sheet: a cell of 20
     # Scaled: openings of the floor, which leave two bridges; passages of the springs through the ears.
     openings = []
+    # One oval is drawn, then mirrored to the other corners. The passages of the spring are made once for each side.
     for sx in (-1, 1):
         for sy in (-1, 1):
             oval = union([box(4.9, 8.0, 4.2, 6.7, -1, floor + 1), cylinder(4.9, 5.45, -1, floor + 1, 1.25), cylinder(8.0, 5.45, -1, floor + 1, 1.25)])
@@ -498,6 +529,7 @@ def qj_battery_holder():
         """A strip of 0.15 (sheet) that follows `path`, a list of (x, z)."""
         pieces = []
         for (xa, za), (xb, zb) in zip(path, path[1:]):
+            # Half of the thickness. Each piece is longer by this at both ends, so that two pieces overlap in a bend.
             along = Vector(xb - xa, 0, zb - za).normalize() * 0.075
             across = Vector(-along.z, 0, along.x)
             a, b = Vector(xa, -wide / 2, za) - along, Vector(xb, -wide / 2, zb) + along
@@ -514,6 +546,7 @@ def qj_battery_holder():
 def cell_cr2032():
     """Lithium cell CR2032, sizes of IEC 60086-3: 20 x 3.2 mm. Origin: centre of its lower side, the negative one, on z = 0."""
     can = cylinder(0, 0, 0.35, 3.2, 10.0)
+    # Two radii, large at the top and small at the bottom: the height of an edge tells which one it is.
     can = can.makeFillet(0.5, [e for e in can.Edges if isinstance(e.Curve, Part.Circle) and e.CenterOfMass.z > 3])
     can = can.makeFillet(0.25, [e for e in can.Edges if isinstance(e.Curve, Part.Circle) and e.CenterOfMass.z < 0.4])
     cap = cylinder(0, 0, 0, 0.5, 8.6)
@@ -522,8 +555,11 @@ def cell_cr2032():
     texts = []
     for text, x, y, size, length in (("+", -1.3, 4.2, 2.6, 2.6), ("CR2032", -5.6, -0.9, 2.2, 11.2), ("3V", -1.9, -5.2, 2.0, 3.8)):
         shape = printed(text, size, length)
+        # A little above the metal, or the two colours would flicker.
         shape.translate(Vector(x, y, 3.2 + 0.01))
         texts.append(shape)
+    # The can is open at the bottom for the seal and the cap, and the seal is cut by the cap: no two solids in one
+    # place.
     return [("can", can.cut(cylinder(0, 0, 0, 0.45, 9.1)), CELL_NICKEL), ("cap", cap, CELL_NICKEL), ("seal", seal.cut(cap), DARK),
             ("print_type", Part.makeCompound(texts), ENGRAVED)]
 
@@ -534,6 +570,7 @@ def hanrun_network():
     metal = 0.25
     shield = box(-half, half, front, back, 0.35, height)
     shield = shield.makeFillet(0.35, [*edges_along(shield, Vector(0, 1, 0), lambda m: m.z > 13), *edges_along(shield, Vector(0, 0, 1), lambda m: m.y > 10)])
+    # The inside is removed down to the board: the shield has no bottom.
     shield = shield.cut(box(-half + metal, half - metal, front + metal, back - metal, 0, height - metal))
     window = box(-6.55, 6.55, front - 1, front + 1, 0, 11.9)                                 # scaled on the front view
     shield = shield.cut(window)
@@ -545,10 +582,12 @@ def hanrun_network():
     # Sheet: shield legs 15.49 apart, 3.05 behind the posts, at least 3.05 long.
     tabs = [leg(side * 7.745, 3.05, 0.3, 1.3, 1.0, -3.05, 0.4) for side in (-1, 1)]
 
+    # A full block behind the front plate. The openings are cut in it afterwards.
     core = box(-half + metal, half - metal, front + 0.12, back - metal, 0, height - metal)
     # Scaled on the front view: room of the plug (11.8 wide), then two steps for its clip, which is on the side of the board.
     room = [box(-5.9, 5.9, front - 1, 1.6, 3.7, 11.3), box(-3.4, 3.4, front - 1, 0.5, 2.4, 3.8), box(-2.05, 2.05, front - 1, 0.5, 1.2, 2.5)]
     lamps = [box(x - 1.35, x + 1.35, front - 1, front + 3, 0.95, 2.75) for x in (-5.2, 5.2)]
+    # The three last blocks leave the room of the front plate, above the window and on its two sides.
     core = core.cut([*room, *lamps, box(-half, half, front - 1, front + metal, 11.9, height), box(-half, -6.5, front - 1, front + metal, 0, height),
                      box(6.5, half, front - 1, front + metal, 0, height)])
     posts = []
@@ -569,6 +608,7 @@ def hanrun_network():
     parts.append(("contacts", Part.makeCompound(wires), GOLD))
     # Sheet: seen from the opening, green on the left and yellow on the right.
     parts += [("led_green", box(-6.5, -3.9, front + 0.05, front + 2.9, 1.0, 2.7), LED_GREEN), ("led_yellow", box(3.9, 6.5, front + 0.05, front + 2.9, 1.0, 2.7), LED_YELLOW)]
+    # Two rows of five, shifted by half a pitch, then the four legs at the front.
     legs = [leg(-5.715 + 2.54 * i, 8.89, 0.45, 0.45, 0.1, -3.05, 0.15) for i in range(5)]
     legs += [leg(-4.445 + 2.54 * i, 6.35, 0.45, 0.45, 0.1, -3.05, 0.15) for i in range(5)]
     legs += [leg(x, -4.9, 0.5, 0.5, 0.1, -3.05, 0.15) for x in (-6.625, -4.085, 4.085, 6.625)]
@@ -589,6 +629,7 @@ def lailan_usb():
     # Sheet: lips of 14.50 and 7.20, each on its own side, so the corners stay free. They are bent outwards to guide the plug.
     lips = [box(-5.7, 5.7, middle - 3.6, middle + 3.6, height - metal, height), box(-7.25, 7.25, middle - 1.83, middle + 1.83, height - metal, height)]
     shell = shell.fuse([lip.makeFillet(0.25, edges_along(lip, Vector(0, 0, 1))) for lip in lips])
+    # A tube open at both ends: the insulator closes it from below.
     shell = shell.cut(box(-6.25, 6.25, low + metal, high - metal, -1, height + 1))
     springs = []
     for x in (-3.15, 3.15):                              # scaled: windows of 3.7 x 6.4 on both large sides
@@ -609,17 +650,21 @@ def lailan_usb():
         springs.append(Part.Face(Part.makePolygon([*corners, corners[0]])).extrude(Vector(0, 1.6, 0)))
     shell = shell.fuse(springs)
 
+    # A little smaller than the inside of the shell, so that the two solids do not touch.
     inner = box(-6.2, 6.2, low + metal + 0.02, high - metal - 0.02, 0, 2.6)
     tongue = box(-5.55, 5.55, -0.95, 0.75, 2.5, 12.9)    # sheet: 11.10; its place in the opening is scaled
     tongue = tongue.makeChamfer(0.35, edges_along(tongue, Vector(1, 0, 0), lambda m: m.z > 12.8))
     contacts = []
     for i, x in enumerate((-3.5, -1.0, 1.0, 3.5)):       # sheet: 2.00 and 7.00
+        # Each contact lies in a groove of the tongue, and stands out of it by 0.15.
         tongue = tongue.cut(box(x - 0.55, x + 0.55, -1.0, -0.8, 2.6, 12.2))
         # The two outer contacts (5 V and ground) touch first: this is the rule of USB, not a dimension of this drawing.
         contacts += [box(x - 0.5, x + 0.5, -1.1, -0.82, 2.6, 12.1 if i in (0, 3) else 11.1), leg(x, 0, 0.65, 0.25, 0.1, -3.0, 0.2)]
     return [("shell", shell, NICKEL), ("insulator", union([inner, tongue]), WHITE), ("contacts", Part.makeCompound(contacts), GOLD)]
 
 
+# {name of the file: function that draws it}. The names are built like those of KiCad: kind, maker, sizes.
+# A board finds its model by this name: a new name breaks the boards that use the old one.
 MODELS = {
     "LCD_Waveshare_1.54inch_240x240_SKU18079": waveshare_display,
     "KEFA_KF7.62-3P_1x03_P7.62mm_Barrier": kefa_terminal,
@@ -655,6 +700,7 @@ def write(name, parts):
     document.recompute()
     path = os.path.abspath(os.path.join(OUTPUT, f"{name}.step"))
     ImportGui.export(objects, path)
+    # Otherwise the shapes of all the models stay in memory until the end.
     FreeCAD.closeDocument(document.Name)
     # FreeCAD writes the hour and the path of the computer: this repository is public, so they are removed. Two runs still give files that
     # differ, because FreeCAD lists the colours in any order; the shapes are the same. Draw only the model that you changed.
@@ -663,12 +709,14 @@ def write(name, parts):
     text = re.sub(r"FILE_NAME\(.*?\);", f"FILE_NAME('{name}.step','',('SCTG Development'),(''),'','','');", text, count=1, flags=re.S)
     with open(path, "w", encoding="utf-8") as file:
         file.write(text)
+    # Printed to be compared with the data sheet: a wrong sign or a wrong origin is seen at once.
     bounds = Part.makeCompound([shape for _, shape, _ in parts]).BoundBox
     print(f"{name}: x {bounds.XMin:.2f}..{bounds.XMax:.2f}  y {bounds.YMin:.2f}..{bounds.YMax:.2f}  z {bounds.ZMin:.2f}..{bounds.ZMax:.2f}",
           f"{os.path.getsize(path) // 1024} KB", flush=True)
 
 
 if __name__ == "__main__":
+    # An unknown name stops the script with a KeyError, after the models asked before it.
     chosen = sys.argv[1:] or list(MODELS)
     for wanted in chosen:
         write(wanted, MODELS[wanted]())
